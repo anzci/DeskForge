@@ -78,7 +78,7 @@ def main():
         server.daemon_threads = True
         server.host = DesktopHost(
             os.environ.get("DESKFORGE_ENGINE", "podman"),
-            os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v6"),
+            os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v7"),
         )
         server.serve_forever()
 

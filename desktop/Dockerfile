@@ -43,3 +43,5 @@ RUN apk add --no-cache exo xdg-utils
 COPY --chmod=755 start-full.sh /usr/local/bin/start-full-desktop
 USER 1000:1000
 CMD ["/usr/local/bin/start-full-desktop"]
+
+COPY terminal.sh /etc/bash/deskforge-terminal.sh
