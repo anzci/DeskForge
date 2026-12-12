@@ -69,3 +69,62 @@ dd {margin:7px 0 0;font-weight:600;overflow-wrap:anywhere}
 .viewer :is(a,button) {color:white;background:none;border:0;font:inherit;cursor:pointer;padding:6px}
 .viewer main {display:block;min-height:0;overflow:hidden}
 .viewer main:fullscreen {background:#142b31}
+
+.mast-actions {
+  display:flex;
+  align-items:center;
+  gap:clamp(8px,2vw,20px);
+}
+.as-link {color:var(--ink)}
+.theme-toggle {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border:1px solid var(--line);
+  border-radius:50%;
+  background:transparent;
+  color:var(--ink);
+  font:24px/1 system-ui,sans-serif;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+.theme-toggle:hover {background:#dce7df}
+.theme-sun,[data-theme="dark"] .theme-moon {display:none}
+[data-theme="dark"] .theme-sun {display:inline}
+
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --paper:#111e26;
+  --surface:#182a34;
+  --ink:#e7f2ef;
+  --muted:#aec4c8;
+  --line:#405762;
+  --accent:#a9dfd0;
+  --accent-hover:#c2eee1;
+}
+[data-theme="dark"] :is(.navlink,.cabinet .as-link) {color:var(--accent)}
+[data-theme="dark"] :is(a,.as-link):hover {color:var(--accent-hover)}
+[data-theme="dark"] :focus-visible {outline-color:#95dcdd}
+[data-theme="dark"] .cta {
+  background:var(--accent);
+  border-color:var(--accent);
+  color:#112e2c;
+}
+[data-theme="dark"] .cta:hover {background:var(--accent-hover);color:#112e2c}
+[data-theme="dark"] :is(.machine,.skip,.theme-toggle:hover) {background:var(--surface)}
+[data-theme="dark"] .fields input:not([type="hidden"]) {background:var(--surface);border-color:#6c8792}
+[data-theme="dark"] .identity b {background:#28434c}
+[data-theme="dark"] .frame {border-color:var(--line);box-shadow:5px 6px 0 #0b171d}
+[data-theme="dark"] .panelbar {background:#203945}
+[data-theme="dark"] .wallpaper {
+  background-image:linear-gradient(#102736a8,#0b2031cc),url(ridge.svg);
+}
+[data-theme="dark"] :is(.deskfolder,.deskterm) {color:#ebf4f4}
+[data-theme="dark"] .error {color:#ffaea1}
+[data-theme="dark"] .state {color:#f3c48e}
+[data-theme="dark"] .state.ready {color:#98ddad}
+@media (max-width:380px) {
+  .mast .wordmark {gap:6px;font-size:20px}
+  .mast .wordmark img {width:30px;height:30px}
+}
