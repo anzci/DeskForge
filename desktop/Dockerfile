@@ -23,3 +23,10 @@ USER 1000:1000
 WORKDIR /home/deskforge
 
 COPY packages.sh /etc/bash/deskforge-packages.sh
+
+USER root
+RUN apk add --no-cache tinyproxy
+COPY --chmod=755 proxy.sh /usr/local/bin/deskforge-proxy
+ENV http_proxy=http://127.0.0.1:8118 https_proxy=http://127.0.0.1:8118 \
+    no_proxy=localhost,127.0.0.1,::1
+USER 1000:1000

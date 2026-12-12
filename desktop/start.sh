@@ -9,7 +9,8 @@ mkdir -p "$HOME/.config/xfce4" "$HOME/Pictures" "$HOME/Music" "$HOME/Videos"
 if [ ! -f "$HOME/.config/xfce4/helpers.rc" ]; then
     printf "WebBrowser=dillo\nTerminalEmulator=xfce4-terminal\nFileManager=Thunar\n" > "$HOME/.config/xfce4/helpers.rc"
 fi
-# All three processes belong to one session. Stop if any component exits.
+/usr/local/bin/deskforge-proxy &
+# All processes belong to one session. Stop if any component exits.
 Xvfb :0 -screen 0 1440x900x24 -nolisten tcp -noreset &
 display_pid=$!
 until xrdb -query >/dev/null 2>&1; do kill -0 "$display_pid"; sleep 0.1; done
