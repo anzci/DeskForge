@@ -199,8 +199,11 @@ def create_app(config=None):
 
     @app.post("/logout")
     def logout():
-        end_session(dsn, session.get("sid"))
+        sid = session.get("sid")
+        end_session(dsn, sid)
         session.clear()
+        if sid:
+            app.logger.info("auth.logout success")
         return redirect(url_for("home"), code=303)
 
     return app

@@ -109,6 +109,7 @@ class DeskForgeTest(unittest.TestCase):
             "auth.register success",
             "auth.login rejected",
             "auth.login success",
+            "auth.logout success",
         ):
             self.assertIn(event, result)
         for private in ("nikita", "wrong-secret", "alpine-desk"):
