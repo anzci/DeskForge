@@ -78,6 +78,7 @@ def create_app(config=None):
     )
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     auth_log.addHandler(handler)
+    app.extensions["auth_log_handler"] = handler
     if not app.secret_key:
         app.secret_key = secret_key()
     dsn = app.config["DATABASE_URL"]

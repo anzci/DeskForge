@@ -42,6 +42,7 @@ class DeskForgeTest(unittest.TestCase):
             "DATABASE_URL": self.dsn,
         }
         self.app = create_app(self.config)
+        self.addCleanup(self.app.extensions["auth_log_handler"].close)
         self.client = self.app.test_client()
 
     def submit(self, path, name="nikita", password="alpine-desk"):
@@ -70,7 +71,9 @@ class DeskForgeTest(unittest.TestCase):
         self.assertTrue(check_password_hash(stored, "alpine-desk"))
         self.assertEqual(self.submit("/logout").location, "/")
         self.assertEqual(self.client.get("/workspace").location, "/login")
-        self.client = create_app(self.config).test_client()
+        app = create_app(self.config)
+        self.addCleanup(app.extensions["auth_log_handler"].close)
+        self.client = app.test_client()
         self.assertEqual(self.submit("/login", name="Nikita").location, "/workspace")
 
     def test_duplicate_and_wrong_password(self):
