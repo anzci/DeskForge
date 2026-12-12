@@ -37,6 +37,7 @@ class DeskForgeTest(unittest.TestCase):
         self.addCleanup(manager.stop)
         self.config = {
             "TESTING": True,
+            "AUTH_LOG": Path(temp.name) / "auth.log",
             "SECRET_KEY": "test-only",
             "DATABASE_URL": self.dsn,
         }
@@ -99,12 +100,11 @@ class DeskForgeTest(unittest.TestCase):
         self.assertEqual(self.client.post("/register").status_code, 400)
 
     def test_login_logs_outcome_without_credentials(self):
-        with self.assertLogs(self.app.logger.name, level="INFO") as logs:
-            self.submit("/register")
-            self.submit("/logout")
-            self.submit("/login", password="wrong-secret")
-            self.submit("/login")
-        result = "\n".join(logs.output)
+        self.submit("/register")
+        self.submit("/logout")
+        self.submit("/login", password="wrong-secret")
+        self.submit("/login")
+        result = self.config["AUTH_LOG"].read_text(encoding="utf-8")
         for event in (
             "auth.register success",
             "auth.login rejected",

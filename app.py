@@ -5,6 +5,7 @@ import logging
 import os
 import secrets
 from concurrent.futures import ThreadPoolExecutor
+from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
@@ -55,6 +56,7 @@ def create_app(config=None):
     app = Flask(__name__)
     app.config.from_mapping(
         DATABASE_URL=database_url(),
+        AUTH_LOG=INSTANCE / "auth.log",
         DESKTOP_SOCKET=os.environ.get("DESKFORGE_DESKTOP_SOCKET")
         or Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
         / "deskforge/desktop.sock",
@@ -66,6 +68,16 @@ def create_app(config=None):
     if config:
         app.config.update(config)
     app.logger.setLevel(logging.INFO)
+    log_path = Path(app.config["AUTH_LOG"])
+    log_path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Each app instance owns its handler, including apps with separate test logs.
+    auth_log = logging.Logger("deskforge.auth", logging.INFO)  # noqa: LOG001
+    auth_log.propagate = False
+    handler = RotatingFileHandler(
+        log_path, maxBytes=50 * 1024**2, backupCount=1, encoding="utf-8", delay=True
+    )
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    auth_log.addHandler(handler)
     if not app.secret_key:
         app.secret_key = secret_key()
     dsn = app.config["DATABASE_URL"]
@@ -130,9 +142,7 @@ def create_app(config=None):
                         "Имя или пароль не подошли. Проверьте их и попробуйте снова.",
                     )
             except FormError as exc:
-                app.logger.warning(
-                    "auth.%s rejected", "register" if signup else "login"
-                )
+                auth_log.warning("auth.%s rejected", "register" if signup else "login")
                 error = exc
             else:
                 session.clear()
@@ -140,7 +150,7 @@ def create_app(config=None):
                 session["sid"] = new_session(dsn, session["user"])
                 if signup:
                     prepare()
-                app.logger.info("auth.%s success", "register" if signup else "login")
+                auth_log.info("auth.%s success", "register" if signup else "login")
                 return redirect(url_for("workspace"), code=303)
         return render_template(
             "account.html", signup=signup, username=username, error=error
@@ -241,7 +251,7 @@ def create_app(config=None):
         end_session(dsn, sid)
         session.clear()
         if sid:
-            app.logger.info("auth.logout success")
+            auth_log.info("auth.logout success")
         return redirect(url_for("home"), code=303)
 
     return app
