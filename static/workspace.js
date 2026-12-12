@@ -35,9 +35,10 @@ async function removeAccount(account, button) {
 }
 
 function resourceLabels(metrics) {
+  const limit = metrics?.memory_limit_mib;
   return [
     Number.isFinite(metrics?.cpu) ? `${numbers.format(metrics.cpu)} %` : '—',
-    Number.isFinite(metrics?.memory) ? `${numbers.format(metrics.memory * 2.56)} / 256 МиБ` : '—'
+    Number.isFinite(metrics?.memory) && limit > 0 ? `${numbers.format(metrics.memory * limit / 100)} / ${numbers.format(limit)} МиБ` : '—'
   ];
 }
 

@@ -30,3 +30,16 @@ COPY --chmod=755 proxy.sh /usr/local/bin/deskforge-proxy
 ENV http_proxy=http://127.0.0.1:8118 https_proxy=http://127.0.0.1:8118 \
     no_proxy=localhost,127.0.0.1,::1
 USER 1000:1000
+
+USER root
+RUN apk add --no-cache firefox-esr abiword gnumeric atril \
+    gvfs tumbler xfce4-appfinder xfce4-notifyd sqlite make \
+    && ln -sf /usr/bin/firefox-esr /usr/local/bin/browser \
+    && mkdir -p /etc/firefox/policies
+COPY firefox-policies.json /etc/firefox/policies/policies.json
+COPY deskforge-firefox.desktop /usr/share/xfce4/helpers/deskforge-firefox.desktop
+ENV BROWSER=/usr/local/bin/browser
+RUN apk add --no-cache exo xdg-utils
+COPY --chmod=755 start-full.sh /usr/local/bin/start-full-desktop
+USER 1000:1000
+CMD ["/usr/local/bin/start-full-desktop"]
