@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source scripts/engine.sh
+systemctl --user start deskforge-agent.socket
 scripts/db.sh
 if [[ ! -f instance/novnc/vnc.html ]]; then
     echo "Сначала запустите ./scripts/setup.sh" >&2

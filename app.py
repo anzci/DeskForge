@@ -26,12 +26,13 @@ from database import (
     INSTANCE,
     account_desktops,
     database_url,
+    delete_account,
     desktop_for_session,
     end_session,
     is_admin,
     new_session,
 )
-from desktops import Desktops, DesktopUnavailable
+from desktop_client import Desktops, DesktopUnavailable
 
 
 def secret_key():
@@ -54,9 +55,10 @@ def create_app(config=None):
     app = Flask(__name__)
     app.config.from_mapping(
         DATABASE_URL=database_url(),
-        ENGINE=os.environ.get("DESKFORGE_ENGINE", "podman"),
-        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v5"),
-        NOVNC_DIR=INSTANCE / "novnc",
+        DESKTOP_SOCKET=os.environ.get("DESKFORGE_DESKTOP_SOCKET")
+        or Path(os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}"))
+        / "deskforge/desktop.sock",
+        NOVNC_DIR=os.environ.get("DESKFORGE_NOVNC_DIR") or INSTANCE / "novnc",
         SOCK_SERVER_OPTIONS={"subprotocols": ["binary"], "max_message_size": 2**20},
         MAX_CONTENT_LENGTH=16 * 1024,
         SESSION_COOKIE_SAMESITE="Lax",
@@ -67,7 +69,7 @@ def create_app(config=None):
     if not app.secret_key:
         app.secret_key = secret_key()
     dsn = app.config["DATABASE_URL"]
-    desktops = Desktops(dsn, app.config["ENGINE"], app.config["IMAGE"])
+    desktops = Desktops(dsn, app.config["DESKTOP_SOCKET"])
     sock = Sock(app)
 
     def prepare(restart=False):
@@ -102,8 +104,12 @@ def create_app(config=None):
     @app.get("/")
     def home():
         if session.get("user"):
-            return redirect("/workspace")
+            return redirect(url_for("landing"))
         return redirect("/login")
+
+    @app.get("/home")
+    def landing():
+        return render_template("home.html")
 
     @app.route("/register", methods=["GET", "POST"])
     @app.route("/login", methods=["GET", "POST"])
@@ -132,25 +138,37 @@ def create_app(config=None):
                 session.clear()
                 session["user"] = username.lower()
                 session["sid"] = new_session(dsn, session["user"])
-                prepare()
+                if signup:
+                    prepare()
                 app.logger.info("auth.%s success", "register" if signup else "login")
                 return redirect(url_for("workspace"), code=303)
         return render_template(
             "account.html", signup=signup, username=username, error=error
         ), 400 if error else 200
 
+    @app.get("/help")
+    def help_page():
+        return render_template("help.html")
+
     @app.get("/workspace")
     def workspace():
         if not session.get("user"):
             return redirect("/login")
-        return render_template("workspace.html", admin=is_admin(dsn, session["user"]))
+        return render_template(
+            "workspace.html",
+            admin=is_admin(dsn, session["user"]),
+            action_error=session.pop("desktop_action_error", None),
+        )
 
     @app.get("/status")
     def status():
         if not session.get("user"):
             abort(401)
         desk_id = desktop_for_session(dsn, session["sid"])
-        return {"status": desktops.status(desk_id)}, {"Cache-Control": "no-store"}
+        return {
+            **desktops.overview(desk_id),
+            "disk": desktops.disk(desk_id),
+        }, {"Cache-Control": "no-store"}
 
     @app.get("/admin/desktops")
     def admin_desktops():
@@ -158,12 +176,24 @@ def create_app(config=None):
             abort(403)
         accounts = account_desktops(dsn)
         with ThreadPoolExecutor(max_workers=4) as pool:
-            states = pool.map(desktops.status, [desk for _, desk in accounts])
+            states = pool.map(desktops.overview, [desk for _, desk in accounts])
             rows = [
-                {"username": name, "status": state}
-                for (name, _), state in zip(accounts, states)
+                {"username": name, "desktop_id": str(desk), **state}
+                for (name, desk), state in zip(accounts, states)
             ]
         return {"accounts": rows}, {"Cache-Control": "no-store"}
+
+    @app.post("/admin/accounts/<uuid:desktop_id>/delete")
+    def admin_delete_account(desktop_id):
+        if not session.get("user") or not is_admin(dsn, session["user"]):
+            abort(403)
+        try:
+            if not delete_account(dsn, desktop_id, desktops.remove):
+                abort(409)
+        except DesktopUnavailable:
+            app.logger.exception("desktop.delete failed")
+            abort(503)
+        return "", 204
 
     @app.get("/session")
     def viewer():
@@ -175,7 +205,15 @@ def create_app(config=None):
     def start():
         if not session.get("user"):
             return redirect("/login")
-        prepare(request.form.get("action") == "restart")
+        action = request.form.get("action")
+        if action == "stop":
+            try:
+                desktops.ensure(session["user"], stop=True)
+            except DesktopUnavailable:
+                app.logger.exception("desktop.stop failed")
+                session["desktop_action_error"] = "Не удалось остановить рабочий стол."
+        else:
+            prepare(action == "restart")
         return redirect(url_for("workspace"), code=303)
 
     @app.get("/desktop/<path:asset>")

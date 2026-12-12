@@ -13,7 +13,11 @@
   <a class="skip" href="#content">Перейти к содержанию</a>
   <header class="mast wrap">
     <a class="wordmark" href="{{ url_for('home') }}" aria-label="DeskForge, главная"><img src="{{ url_for('static', filename='mark.svg') }}" alt="" width="37" height="37"><span translate="no">DeskForge</span></a>
-    <nav class="mast-actions" aria-label="Аккаунт">
+    <nav class="mast-actions" aria-label="Навигация">
+      {% if session.get('user') %}
+      <a class="navlink" href="{{ url_for('landing') }}" {% if request.endpoint == 'landing' %}aria-current="page"{% endif %}>Главная</a>
+      {% endif %}
+      <a class="navlink help-link" href="{{ url_for('help_page') }}" {% if request.endpoint == 'help_page' %}aria-current="page"{% endif %}>Помощь</a>
       <button class="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false" hidden>
         <span class="theme-moon" aria-hidden="true">☾</span>
         <span class="theme-sun" aria-hidden="true">☀</span>
@@ -24,6 +28,8 @@
       {% endif %}</nav>
   </header>
   <main id="content" class="wrap">{% block content %}{% endblock %}</main>
-  <footer class="wrap foot"><span translate="no">DeskForge</span><span>Личный рабочий стол Linux</span></footer>
+  <footer class="wrap foot"><a href="{{ url_for('home') }}" translate="no">DeskForge © 2026</a>
+    <a href="{{ url_for('help_page') }}">Документация</a>
+    </footer>
 </body>
 </html>

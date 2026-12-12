@@ -37,7 +37,11 @@ def initialize(dsn, legacy):
         conn.execute(
             "ALTER TABLE accounts ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false"
         )
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS deleted_accounts (username text PRIMARY KEY)
+        """)
         if legacy.is_dir():
+            conn.execute("LOCK TABLE accounts IN SHARE ROW EXCLUSIVE MODE")
             for path in legacy.iterdir():
                 if (
                     LOGIN.fullmatch(path.name)
@@ -45,9 +49,16 @@ def initialize(dsn, legacy):
                     and not path.is_symlink()
                 ):
                     conn.execute(
-                        "INSERT INTO accounts (username,password_hash,desktop_id) VALUES (%s, %s, %s) "
+                        "INSERT INTO accounts (username,password_hash,desktop_id) "
+                        "SELECT %s, %s, %s WHERE NOT EXISTS "
+                        "(SELECT 1 FROM deleted_accounts WHERE username=%s) "
                         "ON CONFLICT (username) DO NOTHING",
-                        (path.name.lower(), path.read_text(encoding="utf-8"), uuid4()),
+                        (
+                            path.name.lower(),
+                            path.read_text(encoding="utf-8"),
+                            uuid4(),
+                            path.name.lower(),
+                        ),
                     )
 
 
@@ -106,6 +117,24 @@ def account_desktops(dsn):
         return conn.execute(
             "SELECT username,desktop_id FROM accounts ORDER BY username"
         ).fetchall()
+
+
+def delete_account(dsn, desktop_id, remove_desktop):
+    with psycopg.connect(dsn) as conn:
+        removed = conn.execute(
+            "DELETE FROM accounts WHERE desktop_id=%s AND NOT is_admin RETURNING username",
+            (desktop_id,),
+        ).fetchone()
+        if removed is None:
+            return False
+        # The deleted row stays locked until cleanup completes. A failed
+        # cleanup rolls back the account deletion and can be retried.
+        conn.execute(
+            "INSERT INTO deleted_accounts (username) VALUES (%s) ON CONFLICT DO NOTHING",
+            removed,
+        )
+        remove_desktop(desktop_id)
+        return True
 
 
 if __name__ == "__main__":
