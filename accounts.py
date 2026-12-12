@@ -18,7 +18,10 @@ class FormError(ValueError):
 
 def register(directory: Path, username: str, password: str) -> str:
     if not LOGIN.fullmatch(username):
-        raise FormError("username", "Введите от 3 до 32 латинских букв, цифр, дефисов или подчёркиваний.")
+        raise FormError(
+            "username",
+            "Введите от 3 до 32 латинских букв, цифр, дефисов или подчёркиваний.",
+        )
     if not 8 <= len(password) <= 128:
         raise FormError("password", "Введите пароль длиной от 8 до 128 символов.")
     login = username.lower()
@@ -30,7 +33,9 @@ def register(directory: Path, username: str, password: str) -> str:
         try:
             os.link(temp.name, directory / login)
         except FileExistsError:
-            raise FormError("username", "Это имя уже занято. Выберите другое.") from None
+            raise FormError(
+                "username", "Это имя уже занято. Выберите другое."
+            ) from None
     return login
 
 

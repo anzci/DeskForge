@@ -32,7 +32,9 @@ def create_app(config=None):
     def check_token():
         if request.method == "POST":
             token = request.form.get("csrf", "")
-            if not token or not hmac.compare_digest(token.encode(), session.get("csrf", "").encode()):
+            if not token or not hmac.compare_digest(
+                token.encode(), session.get("csrf", "").encode()
+            ):
                 abort(400, "Форма устарела. Обновите страницу и повторите действие.")
 
     @app.get("/")
@@ -53,14 +55,19 @@ def create_app(config=None):
                 if signup:
                     register(directory, username, password)
                 elif not authenticate(directory, username, password):
-                    raise FormError("password", "Имя или пароль не подошли. Проверьте их и попробуйте снова.")
+                    raise FormError(
+                        "password",
+                        "Имя или пароль не подошли. Проверьте их и попробуйте снова.",
+                    )
             except FormError as exc:
                 error = exc
             else:
                 session.clear()
                 session["user"] = username.lower()
                 return redirect(url_for("workspace"), code=303)
-        return render_template("account.html", signup=signup, username=username, error=error), 400 if error else 200
+        return render_template(
+            "account.html", signup=signup, username=username, error=error
+        ), 400 if error else 200
 
     @app.get("/workspace")
     def workspace():

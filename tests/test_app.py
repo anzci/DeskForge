@@ -1,0 +1,68 @@
+import re
+import tempfile
+import unittest
+from pathlib import Path
+
+from werkzeug.security import check_password_hash
+
+from app import create_app
+
+
+class DeskForgeTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name) / "accounts"
+        self.config = {
+            "TESTING": True,
+            "SECRET_KEY": "test-only",
+            "ACCOUNTS_DIR": self.directory,
+        }
+        self.app = create_app(self.config)
+        self.client = self.app.test_client()
+
+    def submit(self, path, name="nikita", password="alpine-desk"):
+        html = self.client.get(path if path != "/logout" else "/workspace").get_data(
+            as_text=True
+        )
+        csrf = re.search(r'name="csrf" value="([^"]+)"', html).group(1)
+        return self.client.post(
+            path, data={"csrf": csrf, "username": name, "password": password}
+        )
+
+    def test_home_and_private_workspace(self):
+        self.assertIn("Alpine", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/workspace").location, "/login")
+
+    def test_registration_and_new_session(self):
+        self.assertEqual(self.submit("/register").location, "/workspace")
+        self.assertIn("nikita", self.client.get("/workspace").get_data(as_text=True))
+        stored = (self.directory / "nikita").read_text()
+        self.assertNotIn("alpine-desk", stored)
+        self.assertTrue(check_password_hash(stored, "alpine-desk"))
+        self.assertEqual(self.submit("/logout").location, "/")
+        self.assertEqual(self.client.get("/workspace").location, "/login")
+        self.client = create_app(self.config).test_client()
+        self.assertEqual(self.submit("/login", name="Nikita").location, "/workspace")
+
+    def test_duplicate_and_wrong_password(self):
+        self.submit("/register")
+        self.submit("/logout")
+        self.assertEqual(
+            self.submit("/register", "NIKITA", "another-pass").status_code, 400
+        )
+        self.assertEqual(
+            self.submit("/login", password="another-pass").status_code, 400
+        )
+        self.assertEqual(self.client.get("/workspace").location, "/login")
+
+    def test_invalid_registration(self):
+        for name, password in [("a/b", "long-password"), ("valid", "short")]:
+            with self.subTest(name=name):
+                self.assertEqual(
+                    self.submit("/register", name, password).status_code, 400
+                )
+        self.assertFalse(self.directory.exists())
+
+    def test_missing_form_token(self):
+        self.assertEqual(self.client.post("/register").status_code, 400)
