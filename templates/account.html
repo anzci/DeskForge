@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% set heading = 'Создать аккаунт' if signup else 'Войти в DeskForge' %}
+{% block title %}{{ heading }} · DeskForge{% endblock %}
+{% block content %}
+<div class="spread">
+  <section class="auth">
+    <h1>{{ heading }}</h1>
+    <p class="lede">{{ 'Выберите имя для личного кабинета.' if signup else 'Введите имя и пароль от вашего аккаунта.' }}</p>
+    <form method="post" class="fields">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="username">Имя пользователя</label>
+      <input id="username" name="username" autocomplete="username" spellcheck="false" autocapitalize="none" maxlength="32" value="{{ username }}" required {% if signup %}aria-describedby="name-hint{% if error and error.field == 'username' %} form-error{% endif %}"{% endif %} {% if error and error.field == 'username' %}aria-invalid="true" autofocus{% endif %}>
+      {% if signup %}<small id="name-hint">3–32 знака. Латиница, цифры, дефис и подчёркивание.</small>{% endif %}
+      {% if error and error.field == 'username' %}<p class="error" id="form-error" role="alert">{{ error }}</p>{% endif %}
+      <label for="password">Пароль</label>
+      <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}" maxlength="128" required {% if signup %}minlength="8" aria-describedby="pass-hint{% if error and error.field == 'password' %} form-error{% endif %}"{% elif error %}aria-describedby="form-error"{% endif %} {% if error and error.field == 'password' %}aria-invalid="true" autofocus{% endif %}>
+      {% if signup %}<small id="pass-hint">От 8 до 128 символов.</small>{% endif %}
+      {% if error and error.field == 'password' %}<p class="error" id="form-error" role="alert">{{ error }}</p>{% endif %}
+      <button type="submit" class="cta">{{ heading if signup else 'Войти' }}</button>
+    </form>
+  </section>
+  {% include "preview.html" %}
+</div>
+{% endblock %}

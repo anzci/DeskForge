@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}Личный кабинет · DeskForge{% endblock %}
+{% block content %}
+<div class="spread">
+  <section class="intro">
+    <p class="account-name">Аккаунт <strong>{{ session.user }}</strong></p>
+    <h1>Личный<br>кабинет</h1>
+    <p class="lede">Ваш аккаунт готов. Здесь появится рабочий стол Alpine Linux. Пока можно посмотреть, как будет выглядеть среда.</p>
+  </section>
+  {% include "preview.html" %}
+</div>
+{% endblock %}

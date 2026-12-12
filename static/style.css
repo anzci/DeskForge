@@ -31,3 +31,12 @@ figcaption,.foot{color:var(--muted);font-size:13px}
 figcaption{margin-top:16px;flex-wrap:wrap}
 .foot{min-height:66px;border-top:1px solid var(--line)}
 @media(max-width:760px){.spread{grid-template-columns:1fr;gap:36px;padding-block:40px}.preview{width:100%;max-width:580px}.mast{min-height:66px}.foot{min-height:55px}.lede{margin:15px 0 20px}}
+.note,.fields small,.account-name{color:var(--muted);font-size:13px;line-height:1.5}
+.note{max-width:34ch;margin:14px 0 0}
+.account-name{margin:0 0 18px;overflow-wrap:anywhere}
+.as-link{border:0;padding:6px 2px;background:transparent;font:inherit;cursor:pointer;text-decoration:underline;text-underline-offset:5px}
+.auth h1{font-size:clamp(34px,4vw,54px)}
+.fields{display:grid;gap:7px;max-width:380px}.fields label{font-weight:650}
+.fields label:not(:first-of-type){margin-top:12px}
+.fields input:not([type="hidden"]){width:100%;min-height:44px;background:#fff;border:1px solid #738986;border-radius:5px;padding:10px 12px;color:var(--ink);font:inherit}
+.fields .cta{justify-self:start;margin-top:16px}.error{margin:0;color:#963022;font-size:14px}
