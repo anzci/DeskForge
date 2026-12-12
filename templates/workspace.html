@@ -1,11 +1,20 @@
 {% extends "base.html" %}
-{% block title %}Личный кабинет · DeskForge{% endblock %}
+{% block title %}Мой стол · DeskForge{% endblock %}
 {% block content %}
 <div class="spread">
   <section class="intro">
     <p class="account-name">Аккаунт <strong>{{ session.user }}</strong></p>
-    <h1>Личный<br>кабинет</h1>
-    <p class="lede">Ваш аккаунт готов. Здесь появится рабочий стол Alpine Linux. Пока можно посмотреть, как будет выглядеть среда.</p>
+    <h1>Мой стол <em lang="en">Alpine.</em></h1>
+    {% if session.desktop_error %}
+      <p class="lede" role="alert">Не удалось запустить рабочий стол. Ваш аккаунт и файлы сохранены.</p>
+    {% else %}
+      <p class="lede">Откройте терминал или файловый менеджер в меню Xfce. Всё, что вы сохраните в домашней папке, останется там после выхода.</p>
+      <a class="cta" href="{{ url_for('desktop_asset', asset='vnc.html', autoconnect=1, resize='scale', path='/desktop/socket') }}">Открыть рабочий стол</a>
+    {% endif %}
+    <form method="post" action="{{ url_for('start') }}">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <button class="as-link" type="submit">{{ 'Повторить запуск' if session.desktop_error else 'Проверить и запустить снова' }}</button>
+    </form>
   </section>
   {% include "preview.html" %}
 </div>

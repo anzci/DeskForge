@@ -5,7 +5,7 @@
     <h1>Ваш рабочий<br>стол <em lang="en">Alpine.</em></h1>
     <p class="lede">DeskForge — место для ваших файлов, редактора и терминала. Весь рабочий стол Linux в одной вкладке.</p>
     <a class="cta" href="{{ '/workspace' if session.get('user') else '/register' }}">{{ 'В личный кабинет' if session.get('user') else 'Создать аккаунт' }}</a>
-    <p class="note">Регистрация открыта. Запуск рабочих столов появится позже.</p>
+    <p class="note">После регистрации у вас появится личный рабочий стол Xfce.</p>
   </section>
   {% include "preview.html" %}
 </div>

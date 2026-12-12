@@ -5,24 +5,81 @@ import logging
 import os
 import secrets
 from pathlib import Path
+from tempfile import NamedTemporaryFile
+from urllib.parse import urlsplit
 
-from flask import Flask, abort, redirect, render_template, request, session, url_for
+from flask import (
+    Flask,
+    abort,
+    redirect,
+    render_template,
+    request,
+    send_from_directory,
+    session,
+    url_for,
+)
+from flask_sock import Sock
 
 from accounts import FormError, authenticate, register
+from database import (
+    INSTANCE,
+    database_url,
+    desktop_for_session,
+    end_session,
+    new_session,
+)
+from desktops import Desktops, DesktopUnavailable
+
+
+def secret_key():
+    if key := os.environ.get("DESKFORGE_SECRET_KEY"):
+        return key
+    INSTANCE.mkdir(mode=0o700, exist_ok=True)
+    path = INSTANCE / "session.key"
+    if not path.exists():
+        with NamedTemporaryFile(dir=INSTANCE) as tmp:
+            tmp.write(secrets.token_bytes(32))
+            tmp.flush()
+            try:
+                os.link(tmp.name, path)
+            except FileExistsError:
+                pass
+    return path.read_bytes()
 
 
 def create_app(config=None):
     app = Flask(__name__)
     app.config.from_mapping(
-        SECRET_KEY=os.environ.get("DESKFORGE_SECRET_KEY") or secrets.token_hex(32),
-        ACCOUNTS_DIR=Path(app.instance_path) / "accounts",
+        DATABASE_URL=database_url(),
+        ENGINE=os.environ.get("DESKFORGE_ENGINE", "docker"),
+        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v1"),
+        NOVNC_DIR=INSTANCE / "novnc",
+        SOCK_SERVER_OPTIONS={"subprotocols": ["binary"], "max_message_size": 2**20},
         MAX_CONTENT_LENGTH=16 * 1024,
         SESSION_COOKIE_SAMESITE="Lax",
     )
     if config:
         app.config.update(config)
     app.logger.setLevel(logging.INFO)
-    directory = Path(app.config["ACCOUNTS_DIR"])
+    if not app.secret_key:
+        app.secret_key = secret_key()
+    dsn = app.config["DATABASE_URL"]
+    desktops = Desktops(dsn, app.config["ENGINE"], app.config["IMAGE"])
+    sock = Sock(app)
+
+    def prepare():
+        try:
+            desktops.ensure(session["user"])
+        except DesktopUnavailable:
+            app.logger.exception("desktop.start failed")
+            session["desktop_error"] = True
+        else:
+            session.pop("desktop_error", None)
+
+    @app.before_request
+    def check_session():
+        if session.get("user") and not desktop_for_session(dsn, session.get("sid")):
+            session.clear()
 
     @app.context_processor
     def tokens():
@@ -55,8 +112,8 @@ def create_app(config=None):
             password = request.form.get("password", "")
             try:
                 if signup:
-                    register(directory, username, password)
-                elif not authenticate(directory, username, password):
+                    register(dsn, username, password)
+                elif not authenticate(dsn, username, password):
                     raise FormError(
                         "password",
                         "Имя или пароль не подошли. Проверьте их и попробуйте снова.",
@@ -69,6 +126,8 @@ def create_app(config=None):
             else:
                 session.clear()
                 session["user"] = username.lower()
+                session["sid"] = new_session(dsn, session["user"])
+                prepare()
                 app.logger.info("auth.%s success", "register" if signup else "login")
                 return redirect(url_for("workspace"), code=303)
         return render_template(
@@ -81,8 +140,35 @@ def create_app(config=None):
             return redirect("/login")
         return render_template("workspace.html")
 
+    @app.post("/workspace/start")
+    def start():
+        if not session.get("user"):
+            return redirect("/login")
+        prepare()
+        return redirect(url_for("workspace"), code=303)
+
+    @app.get("/desktop/<path:asset>")
+    def desktop_asset(asset):
+        if not session.get("user"):
+            return redirect("/login")
+        return send_from_directory(Path(app.config["NOVNC_DIR"]), asset)
+
+    @sock.route("/desktop/socket")
+    def desktop_socket(ws):
+        origin = urlsplit(request.headers.get("Origin", ""))
+        if (origin.scheme, origin.netloc) != (request.scheme, request.host):
+            ws.close(reason=1008)
+            return
+        sid = session.get("sid")
+        desk_id = desktop_for_session(dsn, sid)
+        if not desk_id:
+            ws.close(reason=1008)
+            return
+        desktops.bridge(desk_id, ws, lambda: desktop_for_session(dsn, sid) == desk_id)
+
     @app.post("/logout")
     def logout():
+        end_session(dsn, session.get("sid"))
         session.clear()
         return redirect(url_for("home"), code=303)
 

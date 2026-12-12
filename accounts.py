@@ -1,10 +1,9 @@
-"""Файловое хранилище аккаунтов для локального этапа без СУБД."""
+"""Регистрация и проверка паролей в PostgreSQL."""
 
-import os
 import re
-from pathlib import Path
-from tempfile import NamedTemporaryFile
+from uuid import uuid4
 
+import psycopg
 from werkzeug.security import check_password_hash, generate_password_hash
 
 LOGIN = re.compile(r"[a-zA-Z0-9_-]{3,32}")
@@ -16,7 +15,7 @@ class FormError(ValueError):
         self.field = field
 
 
-def register(directory: Path, username: str, password: str) -> str:
+def register(dsn, username, password):
     if not LOGIN.fullmatch(username):
         raise FormError(
             "username",
@@ -24,26 +23,21 @@ def register(directory: Path, username: str, password: str) -> str:
         )
     if not 8 <= len(password) <= 128:
         raise FormError("password", "Введите пароль длиной от 8 до 128 символов.")
-    login = username.lower()
-    directory.mkdir(mode=0o700, parents=True, exist_ok=True)
-    # Готовая запись появляется целиком. Одновременная регистрация не заменит её.
-    with NamedTemporaryFile(mode="w", dir=directory, encoding="utf-8") as temp:
-        temp.write(generate_password_hash(password))
-        temp.flush()
-        try:
-            os.link(temp.name, directory / login)
-        except FileExistsError:
-            raise FormError(
-                "username", "Это имя уже занято. Выберите другое."
-            ) from None
-    return login
+    with psycopg.connect(dsn) as conn:
+        inserted = conn.execute(
+            "INSERT INTO accounts (username, password_hash, desktop_id) VALUES (%s,%s,%s) "
+            "ON CONFLICT (username) DO NOTHING RETURNING desktop_id",
+            (username.lower(), generate_password_hash(password), uuid4()),
+        ).fetchone()
+        if not inserted:
+            raise FormError("username", "Это имя уже занято. Выберите другое.")
 
 
-def authenticate(directory: Path, username: str, password: str) -> bool:
+def authenticate(dsn, username, password):
     if not LOGIN.fullmatch(username) or not 1 <= len(password) <= 128:
         return False
-    try:
-        stored = (directory / username.lower()).read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return False
-    return check_password_hash(stored, password)
+    with psycopg.connect(dsn) as conn:
+        row = conn.execute(
+            "SELECT password_hash FROM accounts WHERE username=%s", (username.lower(),)
+        ).fetchone()
+    return bool(row and check_password_hash(row[0], password))
