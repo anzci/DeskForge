@@ -16,6 +16,7 @@
       <input id="password" name="password" type="password" autocomplete="{{ 'new-password' if signup else 'current-password' }}" maxlength="128" required {% if signup %}minlength="8" aria-describedby="pass-hint{% if error and error.field == 'password' %} form-error{% endif %}"{% elif error %}aria-describedby="form-error"{% endif %} {% if error and error.field == 'password' %}aria-invalid="true" autofocus{% endif %}>
       {% if signup %}<small id="pass-hint">От 8 до 128 символов.</small>{% endif %}
       {% if error and error.field == 'password' %}<p class="error" id="form-error" role="alert">{{ error }}</p>{% endif %}
+      {% if not signup %}<p class="note">Нет аккаунта? <a class="navlink" href="/register">Зарегистрируйся</a></p>{% endif %}
       <button type="submit" class="cta">{{ heading if signup else 'Войти' }}</button>
     </form>
   </section>

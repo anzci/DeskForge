@@ -53,7 +53,8 @@ class DeskForgeTest(unittest.TestCase):
         )
 
     def test_home_and_private_workspace(self):
-        self.assertIn("Alpine", self.client.get("/").get_data(as_text=True))
+        self.assertEqual(self.client.get("/").location, "/login")
+        self.assertIn("Нет аккаунта?", self.client.get("/login").get_data(as_text=True))
         self.assertEqual(self.client.get("/workspace").location, "/login")
 
     def test_registration_and_new_session(self):

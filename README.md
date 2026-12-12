@@ -4,10 +4,10 @@
 
 ## Запуск на Fedora
 
-Нужны Python 3.11+, PostgreSQL (утилиты `initdb`, `pg_ctl`, `psql`, `createdb`) и доступ к Docker или Podman. Для установки зависимостей с Podman на Fedora:
+Нужны Python 3.11+, PostgreSQL (утилиты `initdb`, `pg_ctl`, `psql`, `createdb`) и Podman от обычного пользователя с активным сеансом systemd. Установка на Fedora
 
 ```bash
-sudo dnf install python3 postgresql-server postgresql podman
+sudo dnf install python3 postgresql-server postgresql podman passt e2fsprogs fuse3
 ./scripts/setup.sh
 ./scripts/run.sh
 ```
@@ -25,9 +25,11 @@ psql -h "$PWD/instance/socket" -p 55432 -d deskforge \
   -c 'SELECT username, desktop_id FROM accounts ORDER BY username;'
 ```
 
-Файлы пользователя находятся в отдельном томе `deskforge-<UUID>-home`, смонтированном как `/home/deskforge`. Контейнер работает от обычного пользователя. Для него выделены до 1 CPU и 768 МиБ памяти. Сеть отключена. Браузер общается с Flask по WebSocket, а Flask подключает сеанс к VNC внутри контейнера владельца через `docker exec` или `podman exec`. При выходе с сайта сессия закрывается, файлы остаются в томе.
+Домашняя папка каждого пользователя хранится в отдельном образе ext4 размером 1 ГиБ в `instance/disks/`. Часть места занимает файловая система. При переходе со старой версии перезагрузите рабочий стол из кабинета. Скрипт перенесёт файлы из старого тома Podman при первом создании диска. Образ системы доступен только для чтения. Рабочий стол получает 1 CPU и 256 МиБ ОЗУ без подкачки.
 
-По умолчанию скрипты выбирают доступный Docker, затем Podman. Чтобы закрепить движок, используйте `export DESKFORGE_ENGINE=podman` или `docker` перед установкой и запуском. Тома принадлежат выбранному движку.
+Сеть работает через pasta. В меню Xfce доступны Dillo, терминал, файловый менеджер, редактор, архиватор, калькулятор и просмотрщик изображений. Dillo открывает простые сайты по HTTPS и не поддерживает JavaScript. Для установки системных пакетов измените `desktop/Dockerfile`, задайте новый тег в `DESKFORGE_IMAGE` при сборке и запуске и перезагрузите стол из кабинета.
+
+Браузер пользователя передаёт ввод и получает изображение через WebSocket. Flask проверяет сессию и подключается к локальному порту VNC внутри личного стола через `podman exec`.
 
 ## Проверки
 

@@ -14,8 +14,8 @@
     <a class="wordmark" href="{{ url_for('home') }}" aria-label="DeskForge, главная"><img src="{{ url_for('static', filename='mark.svg') }}" alt="" width="37" height="37"><span translate="no">DeskForge</span></a>
     <nav aria-label="Аккаунт">{% if session.get('user') %}
       <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="as-link" type="submit">Выйти</button></form>
-      {% elif request.path != '/login' %}<a class="navlink" href="/login">Войти</a>
-      {% else %}<a class="navlink" href="/register">Регистрация</a>{% endif %}</nav>
+      {% elif request.path == '/register' %}<a class="navlink" href="/login">Войти</a>
+      {% endif %}</nav>
   </header>
   <main id="content" class="wrap">{% block content %}{% endblock %}</main>
   <footer class="wrap foot"><span translate="no">DeskForge</span><span>Личный рабочий стол Linux</span></footer>

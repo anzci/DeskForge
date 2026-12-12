@@ -13,3 +13,11 @@ RUN apk add --no-cache adwaita-icon-theme bash xdg-user-dirs xfce4-taskmanager x
 COPY --chmod=755 start.sh /usr/local/bin/start-desktop
 USER 1000:1000
 CMD ["/usr/local/bin/start-desktop"]
+
+USER root
+RUN apk add --no-cache dillo ca-certificates curl wget nano git zip unzip xarchiver \
+    xfce4-screenshooter ristretto galculator htop openssh-client-default \
+    && ln -sf /usr/bin/dillo /usr/local/bin/browser
+ENV BROWSER=dillo
+USER 1000:1000
+WORKDIR /home/deskforge

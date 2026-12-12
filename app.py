@@ -54,8 +54,8 @@ def create_app(config=None):
     app = Flask(__name__)
     app.config.from_mapping(
         DATABASE_URL=database_url(),
-        ENGINE=os.environ.get("DESKFORGE_ENGINE", "docker"),
-        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v2"),
+        ENGINE=os.environ.get("DESKFORGE_ENGINE", "podman"),
+        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v3"),
         NOVNC_DIR=INSTANCE / "novnc",
         SOCK_SERVER_OPTIONS={"subprotocols": ["binary"], "max_message_size": 2**20},
         MAX_CONTENT_LENGTH=16 * 1024,
@@ -103,7 +103,7 @@ def create_app(config=None):
     def home():
         if session.get("user"):
             return redirect("/workspace")
-        return render_template("home.html")
+        return redirect("/login")
 
     @app.route("/register", methods=["GET", "POST"])
     @app.route("/login", methods=["GET", "POST"])

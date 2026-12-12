@@ -9,6 +9,8 @@ from pathlib import Path
 import psycopg
 from simple_websocket import ConnectionClosed
 
+from disks import home_disk
+
 PROBE = (Path(__file__).parent / "desktop/probe.py").read_text()
 
 
@@ -86,7 +88,7 @@ class Desktops:
                     check=False,
                 )
                 running, _, image = state.stdout.strip().partition(" ")
-                upgrade = image.endswith("deskforge-desktop:v1") and image != self.image
+                upgrade = bool(image and image != self.image)
                 if upgrade and (restart or running != "true"):
                     # Reuse the home volume, keep the old writable layer for rollback.
                     run("image", "inspect", self.image)
@@ -94,6 +96,10 @@ class Desktops:
                         run("stop", "--time", "4", name)
                     run("rename", name, f"{name}-legacy-{time.time_ns()}")
                     running = ""
+                if self.engine != "podman":
+                    raise DesktopUnavailable("Для дисков с квотой нужен Podman")
+                if running != "true":
+                    home = home_disk(name)
                 if not running:
                     run(
                         "run",
@@ -109,7 +115,9 @@ class Desktops:
                         "--name",
                         name,
                         "--network",
-                        "none",
+                        "pasta:-t,none,-u,none",
+                        "--read-only",
+                        "--read-only-tmpfs=false",
                         "--cap-drop",
                         "ALL",
                         "--security-opt",
@@ -117,13 +125,15 @@ class Desktops:
                         "--user",
                         "1000:1000",
                         "--memory",
-                        "768m",
+                        "256m",
+                        "--memory-swap",
+                        "256m",
                         "--cpus",
                         "1",
                         "--pids-limit",
                         "256",
                         "--volume",
-                        f"{name}-home:/home/deskforge",
+                        f"{home}:/home/deskforge",
                         self.image,
                     )
                 elif restart:
