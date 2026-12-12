@@ -45,3 +45,10 @@ USER 1000:1000
 CMD ["/usr/local/bin/start-full-desktop"]
 
 COPY terminal.sh /etc/bash/deskforge-terminal.sh
+
+COPY xfce4-panel.xml /etc/xdg/xfce4/panel/default.xml
+
+# The image has no mail client, so hide its stock menu shortcut.
+USER root
+RUN sed -i '/<Filename>xfce4-mail-reader\.desktop<\/Filename>/d' /etc/xdg/menus/xfce-applications.menu
+USER 1000:1000

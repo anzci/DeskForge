@@ -1,0 +1,82 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+  <property name="configver" type="int" value="2"/>
+  <property name="panels" type="array">
+    <value type="int" value="1"/>
+    <value type="int" value="2"/>
+    <property name="dark-mode" type="bool" value="true"/>
+    <property name="panel-1" type="empty">
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="length" type="uint" value="100"/>
+      <property name="size" type="uint" value="35"/>
+      <property name="icon-size" type="uint" value="20"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.055"/>
+        <value type="double" value="0.105"/>
+        <value type="double" value="0.137"/>
+        <value type="double" value="1"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="41"/>
+        <value type="int" value="42"/>
+        <value type="int" value="43"/>
+        <value type="int" value="44"/>
+        <value type="int" value="45"/>
+      </property>
+    </property>
+    <property name="panel-2" type="empty">
+      <property name="position" type="string" value="p=10;x=0;y=0"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="autohide-behavior" type="uint" value="1"/>
+      <property name="length" type="uint" value="1"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="size" type="uint" value="48"/>
+      <property name="icon-size" type="uint" value="30"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.09"/>
+        <value type="double" value="0.18"/>
+        <value type="double" value="0.22"/>
+        <value type="double" value="1"/>
+      </property>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="51"/>
+        <value type="int" value="52"/>
+        <value type="int" value="53"/>
+        <value type="int" value="54"/>
+        <value type="int" value="55"/>
+        <value type="int" value="56"/>
+      </property>
+    </property>
+  </property>
+  <property name="plugins" type="empty">
+    <property name="plugin-41" type="string" value="applicationsmenu">
+      <property name="button-title" type="string" value="DeskForge"/>
+    </property>
+    <property name="plugin-42" type="string" value="tasklist"/>
+    <property name="plugin-43" type="string" value="separator">
+      <property name="expand" type="bool" value="true"/>
+      <property name="style" type="uint" value="0"/>
+    </property>
+    <property name="plugin-44" type="string" value="systray"/>
+    <property name="plugin-45" type="string" value="clock"/>
+    <property name="plugin-51" type="string" value="showdesktop"/>
+    <property name="plugin-52" type="string" value="launcher">
+      <property name="items" type="array"><value type="string" value="thunar.desktop"/></property>
+    </property>
+    <property name="plugin-53" type="string" value="launcher">
+      <property name="items" type="array"><value type="string" value="firefox-esr.desktop"/></property>
+    </property>
+    <property name="plugin-54" type="string" value="launcher">
+      <property name="items" type="array"><value type="string" value="xfce4-terminal.desktop"/></property>
+    </property>
+    <property name="plugin-55" type="string" value="launcher">
+      <property name="items" type="array"><value type="string" value="org.xfce.mousepad.desktop"/></property>
+    </property>
+    <property name="plugin-56" type="string" value="launcher">
+      <property name="items" type="array"><value type="string" value="xfce-settings-manager.desktop"/></property>
+    </property>
+  </property>
+</channel>
