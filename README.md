@@ -35,12 +35,13 @@ psql -h "$PWD/instance/socket" -p 55432 -d deskforge \
 
 ## Журнал авторизации
 
-DeskForge записывает результат регистрации и входа, а также выход пользователя.
-Пароли и логины в журнал не записываются. При запуске через systemd журнал
-можно посмотреть командой:
+DeskForge пишет результаты регистрации, входа и выхода в `instance/auth.log`.
+Логины и пароли в файл не попадают. При достижении 50 МиБ текущий файл
+ротируется в `auth.log.1`. Хранится один архив.
 
 ```bash
-journalctl --user -u deskforge-portal -o cat | grep 'auth\.'
+tail -n 20 instance/auth.log
+tail -F instance/auth.log
 ```
 
 ## Проверки

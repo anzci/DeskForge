@@ -37,10 +37,12 @@ class DeskForgeTest(unittest.TestCase):
         self.addCleanup(manager.stop)
         self.config = {
             "TESTING": True,
+            "AUTH_LOG": Path(temp.name) / "auth.log",
             "SECRET_KEY": "test-only",
             "DATABASE_URL": self.dsn,
         }
         self.app = create_app(self.config)
+        self.addCleanup(self.app.extensions["auth_log_handler"].close)
         self.client = self.app.test_client()
 
     def submit(self, path, name="nikita", password="alpine-desk"):
@@ -69,7 +71,9 @@ class DeskForgeTest(unittest.TestCase):
         self.assertTrue(check_password_hash(stored, "alpine-desk"))
         self.assertEqual(self.submit("/logout").location, "/")
         self.assertEqual(self.client.get("/workspace").location, "/login")
-        self.client = create_app(self.config).test_client()
+        app = create_app(self.config)
+        self.addCleanup(app.extensions["auth_log_handler"].close)
+        self.client = app.test_client()
         self.assertEqual(self.submit("/login", name="Nikita").location, "/workspace")
 
     def test_duplicate_and_wrong_password(self):
@@ -99,12 +103,11 @@ class DeskForgeTest(unittest.TestCase):
         self.assertEqual(self.client.post("/register").status_code, 400)
 
     def test_login_logs_outcome_without_credentials(self):
-        with self.assertLogs(self.app.logger.name, level="INFO") as logs:
-            self.submit("/register")
-            self.submit("/logout")
-            self.submit("/login", password="wrong-secret")
-            self.submit("/login")
-        result = "\n".join(logs.output)
+        self.submit("/register")
+        self.submit("/logout")
+        self.submit("/login", password="wrong-secret")
+        self.submit("/login")
+        result = self.config["AUTH_LOG"].read_text(encoding="utf-8")
         for event in (
             "auth.register success",
             "auth.login rejected",

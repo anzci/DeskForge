@@ -47,8 +47,8 @@ function showMetrics(metrics) {
   document.querySelector('#ram-value').textContent = memory;
   for (const [id, usage] of [['cpu-bar', metrics?.cpu], ['ram-bar', metrics?.memory]]) {
     const bar = document.getElementById(id);
-    bar.hidden = !Number.isFinite(usage);
-    if (!bar.hidden) {
+    bar.classList.toggle("metric-unavailable", !Number.isFinite(usage));
+    if (Number.isFinite(usage)) {
       bar.value = usage;
       bar.setAttribute('aria-valuetext', id === 'cpu-bar' ? cpu : memory);
     }
@@ -58,10 +58,11 @@ function showMetrics(metrics) {
 function showDisk(disk) {
   const bar = document.querySelector('#disk-bar');
   const label = document.querySelector('#disk-value');
-  bar.hidden = !disk?.total;
-  label.textContent = bar.hidden ? '— / 1 ГиБ' :
+  const unavailable = !disk?.total;
+  bar.classList.toggle('metric-unavailable', unavailable);
+  label.textContent = unavailable ? '— / 1 ГиБ' :
     `${numbers.format(disk.used / 2 ** 20)} / ${numbers.format(disk.total / 2 ** 20)} МиБ`;
-  if (!bar.hidden) {
+  if (!unavailable) {
     bar.value = disk.used / disk.total * 100;
     bar.setAttribute('aria-valuetext', label.textContent);
   }
@@ -122,10 +123,11 @@ async function check() {
     document.querySelector('#connect').hidden = state !== 'Работает';
     const running = state === 'Работает' || state === 'Нет отклика';
     const start = document.querySelector('#retry');
-    start.hidden = running;
+    start.hidden = state === 'Работает';
+    start.disabled = running;
     start.textContent = ['Остановлен', 'Не создан'].includes(state) ? 'Запустить' : 'Повторить запуск';
-    document.querySelector('#stop').hidden = !running;
-    document.querySelector('#restart').hidden = !running;
+    document.querySelector('#stop').disabled = !running;
+    document.querySelector('#restart').disabled = !running;
   } catch {
     showState(current, 'Нет данных');
     showMetrics(null);
