@@ -66,3 +66,19 @@ class DeskForgeTest(unittest.TestCase):
 
     def test_missing_form_token(self):
         self.assertEqual(self.client.post("/register").status_code, 400)
+
+    def test_login_logs_outcome_without_credentials(self):
+        with self.assertLogs(self.app.logger.name, level="INFO") as logs:
+            self.submit("/register")
+            self.submit("/logout")
+            self.submit("/login", password="wrong-secret")
+            self.submit("/login")
+        result = "\n".join(logs.output)
+        for event in (
+            "auth.register success",
+            "auth.login rejected",
+            "auth.login success",
+        ):
+            self.assertIn(event, result)
+        for private in ("nikita", "wrong-secret", "alpine-desk"):
+            self.assertNotIn(private, result)

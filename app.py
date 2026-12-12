@@ -1,6 +1,7 @@
 """Локальный сайт DeskForge."""
 
 import hmac
+import logging
 import os
 import secrets
 from pathlib import Path
@@ -20,6 +21,7 @@ def create_app(config=None):
     )
     if config:
         app.config.update(config)
+    app.logger.setLevel(logging.INFO)
     directory = Path(app.config["ACCOUNTS_DIR"])
 
     @app.context_processor
@@ -60,10 +62,14 @@ def create_app(config=None):
                         "Имя или пароль не подошли. Проверьте их и попробуйте снова.",
                     )
             except FormError as exc:
+                app.logger.warning(
+                    "auth.%s rejected", "register" if signup else "login"
+                )
                 error = exc
             else:
                 session.clear()
                 session["user"] = username.lower()
+                app.logger.info("auth.%s success", "register" if signup else "login")
                 return redirect(url_for("workspace"), code=303)
         return render_template(
             "account.html", signup=signup, username=username, error=error
