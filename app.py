@@ -55,7 +55,7 @@ def create_app(config=None):
     app.config.from_mapping(
         DATABASE_URL=database_url(),
         ENGINE=os.environ.get("DESKFORGE_ENGINE", "podman"),
-        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v3"),
+        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v4"),
         NOVNC_DIR=INSTANCE / "novnc",
         SOCK_SERVER_OPTIONS={"subprotocols": ["binary"], "max_message_size": 2**20},
         MAX_CONTENT_LENGTH=16 * 1024,

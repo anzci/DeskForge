@@ -21,3 +21,5 @@ RUN apk add --no-cache dillo ca-certificates curl wget nano git zip unzip xarchi
 ENV BROWSER=dillo
 USER 1000:1000
 WORKDIR /home/deskforge
+
+COPY packages.sh /etc/bash/deskforge-packages.sh
