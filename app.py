@@ -165,9 +165,11 @@ def create_app(config=None):
     def workspace():
         if not session.get("user"):
             return redirect("/login")
+        admin = is_admin(dsn, session["user"])
         return render_template(
             "workspace.html",
-            admin=is_admin(dsn, session["user"]),
+            admin=admin,
+            account_count=len(account_desktops(dsn)) if admin else 0,
             action_error=session.pop("desktop_action_error", None),
         )
 

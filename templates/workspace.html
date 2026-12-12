@@ -19,12 +19,14 @@
     </dl>
     {% if action_error %}<p class="error" role="alert">{{ action_error }}</p>{% endif %}
     <div class="actions">
-      <a class="cta" id="connect" href="/session" {% if session.desktop_error %}hidden{% endif %}>Открыть рабочий стол</a>
       <form method="post" action="/workspace/start">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="cta" id="retry" name="action" value="start" {% if not session.desktop_error %}hidden{% endif %}>Запустить</button>
-        <button class="as-link" id="stop" name="action" value="stop" hidden>Остановить</button>
-        <button class="as-link" id="restart" name="action" value="restart">Перезагрузить</button>
+        <div class="primary-action">
+          <button class="cta" id="retry" name="action" value="start" disabled>Запустить</button>
+          <a class="cta" id="connect" href="/session" hidden>Открыть рабочий стол</a>
+        </div>
+        <button class="as-link" id="stop" name="action" value="stop" disabled>Остановить</button>
+        <button class="as-link" id="restart" name="action" value="restart" disabled>Перезагрузить</button>
       </form>
     </div>
   </div>
@@ -33,7 +35,7 @@
   <p id="checked" role="status">Проверяем сеансы…</p>
   <p id="account-result" role="status"></p>
   <table id="account-table" aria-busy="true"><thead><tr><th>Логин</th><th>Рабочий стол</th><th>Ресурсы</th><th>Действия</th></tr></thead><tbody id="users">
-    {% for _ in range(2) %}
+    {% for _ in range(account_count) %}
     <tr aria-hidden="true">{% for _ in range(4) %}<td><span class="skeleton"></span></td>{% endfor %}</tr>
     {% endfor %}
   </tbody></table>

@@ -176,3 +176,25 @@ html {scrollbar-gutter:stable both-edges}
 .home-features {list-style:none;padding:0;margin:28px 0 0;max-width:40ch}
 .home-features li {display:grid;gap:4px;border-top:1px solid var(--line);padding:11px 0;font-size:14px}
 .home-features span {color:var(--muted);line-height:1.55}
+
+.machine .actions form {
+  display:grid;
+  grid-template-columns:minmax(0,15em) max-content max-content;
+  gap:8px 18px;
+}
+.primary-action {display:grid}
+.primary-action > * {grid-area:1 / 1;width:100%}
+.machine .actions .cta {min-width:0}
+.machine .actions :disabled {opacity:.55;cursor:default}
+.machine .metric-unavailable {visibility:hidden}
+#status {min-inline-size:8em}
+.machine.loading .state::before {visibility:hidden}
+.mast .theme-toggle[hidden] {display:grid!important;visibility:hidden}
+#account-table td {height:64px}
+@media(max-width:600px) {
+  .machine .actions form {grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .machine .actions .primary-action {grid-column:1 / -1}
+  .machine .actions .as-link {justify-self:start}
+  .machine .resource dd {min-height:2lh}
+  #account-table td {height:96px}
+}
