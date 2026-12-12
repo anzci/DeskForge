@@ -6,18 +6,30 @@
   <meta name="theme-color" content="#f2f4ef">
   <title>{% block title %}DeskForge · Рабочий стол Alpine Linux{% endblock %}</title>
   <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='mark.svg') }}">
+  <script src="{{ url_for('static', filename='theme.js') }}"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <a class="skip" href="#content">Перейти к содержанию</a>
   <header class="mast wrap">
     <a class="wordmark" href="{{ url_for('home') }}" aria-label="DeskForge, главная"><img src="{{ url_for('static', filename='mark.svg') }}" alt="" width="37" height="37"><span translate="no">DeskForge</span></a>
-    <nav aria-label="Аккаунт">{% if session.get('user') %}
+    <nav class="mast-actions" aria-label="Навигация">
+      {% if session.get('user') %}
+      <a class="navlink" href="{{ url_for('landing') }}" {% if request.endpoint == 'landing' %}aria-current="page"{% endif %}>Главная</a>
+      {% endif %}
+      <a class="navlink help-link" href="{{ url_for('help_page') }}" {% if request.endpoint == 'help_page' %}aria-current="page"{% endif %}>Помощь</a>
+      <button class="theme-toggle" type="button" aria-label="Тёмная тема" aria-pressed="false" hidden>
+        <span class="theme-moon" aria-hidden="true">☾</span>
+        <span class="theme-sun" aria-hidden="true">☀</span>
+      </button>
+      {% if session.get('user') %}
       <form method="post" action="{{ url_for('logout') }}"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="as-link" type="submit">Выйти</button></form>
       {% elif request.path == '/register' %}<a class="navlink" href="/login">Войти</a>
       {% endif %}</nav>
   </header>
   <main id="content" class="wrap">{% block content %}{% endblock %}</main>
-  <footer class="wrap foot"><span translate="no">DeskForge</span><span>Личный рабочий стол Linux</span></footer>
+  <footer class="wrap foot"><a href="{{ url_for('home') }}" translate="no">DeskForge © 2026</a>
+    <a href="{{ url_for('help_page') }}">Документация</a>
+    </footer>
 </body>
 </html>

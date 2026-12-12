@@ -6,30 +6,37 @@
     <h1>Личный кабинет</h1>
     <div class="identity"><b>{{ session.user[0]|upper }}</b><div>{{ session.user }}<small>{{ 'Администратор' if admin else 'Пользователь' }}</small></div></div>
   </div>
-  <div class="machine">
+  <div class="machine loading" id="desktop-card" aria-busy="true">
     <div class="row">
       <h2>Alpine Linux <em>· Xfce</em></h2>
       <span class="state" id="status" role="status">Проверяем…</span>
     </div>
     <dl>
-      <div><dt>Процессор</dt><dd>1 ядро</dd></div>
-      <div><dt>Память</dt><dd>256 МиБ</dd></div>
+      <div class="resource"><dt><label for="cpu-bar">Процессор</label></dt><dd id="cpu-value">—</dd><progress id="cpu-bar" max="100"></progress></div>
+      <div class="resource"><dt><label for="ram-bar">Оперативная память</label></dt><dd id="ram-value">—</dd><progress id="ram-bar" max="100"></progress></div>
       <div><dt>Экран</dt><dd>1440 × 900</dd></div>
-      <div><dt>Личный диск</dt><dd>1 ГиБ</dd></div>
+      <div class="resource"><dt><label for="disk-bar">Личный диск</label></dt><dd id="disk-value">—</dd><progress id="disk-bar" max="100"></progress></div>
     </dl>
+    {% if action_error %}<p class="error" role="alert">{{ action_error }}</p>{% endif %}
     <div class="actions">
       <a class="cta" id="connect" href="/session" {% if session.desktop_error %}hidden{% endif %}>Открыть рабочий стол</a>
       <form method="post" action="/workspace/start">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <button class="cta" id="retry" {% if not session.desktop_error %}hidden{% endif %}>Повторить запуск</button>
-        <button class="as-link" name="action" value="restart">Перезагрузить</button>
+        <button class="cta" id="retry" name="action" value="start" {% if not session.desktop_error %}hidden{% endif %}>Запустить</button>
+        <button class="as-link" id="stop" name="action" value="stop" hidden>Остановить</button>
+        <button class="as-link" id="restart" name="action" value="restart">Перезагрузить</button>
       </form>
     </div>
   </div>
   {% if admin %}
   <div class="row"><h2>Пользователи</h2><button class="as-link" id="refresh">Обновить</button></div>
   <p id="checked" role="status">Проверяем сеансы…</p>
-  <table><thead><tr><th>Логин</th><th>Рабочий стол</th></tr></thead><tbody id="users"></tbody></table>
+  <p id="account-result" role="status"></p>
+  <table id="account-table" aria-busy="true"><thead><tr><th>Логин</th><th>Рабочий стол</th><th>Ресурсы</th><th>Действия</th></tr></thead><tbody id="users">
+    {% for _ in range(2) %}
+    <tr aria-hidden="true">{% for _ in range(4) %}<td><span class="skeleton"></span></td>{% endfor %}</tr>
+    {% endfor %}
+  </tbody></table>
   {% endif %}
 </section>
 <script src="/static/workspace.js" defer></script>

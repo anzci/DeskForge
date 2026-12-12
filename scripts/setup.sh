@@ -11,4 +11,5 @@ scratch=$("$DESKFORGE_ENGINE" create "$DESKFORGE_IMAGE")
 trap '"$DESKFORGE_ENGINE" rm "$scratch" >/dev/null' EXIT
 mkdir -p instance/novnc
 "$DESKFORGE_ENGINE" cp "$scratch:/usr/share/novnc/." instance/novnc
+scripts/install-agent.sh
 echo "Готово. Запустите ./scripts/run.sh"

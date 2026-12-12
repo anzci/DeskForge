@@ -64,3 +64,25 @@ def home_disk(name):
             return target
         time.sleep(0.1)
     raise OSError("Не удалось подключить домашний диск")
+
+
+def remove_home_disk(name):
+    directory = INSTANCE / "disks"
+    target = directory / name
+    unit = f"{name}-disk.service"
+    state = subprocess.run(
+        ["systemctl", "--user", "show", unit, "-p", "LoadState", "--value"],
+        check=True,
+        capture_output=True,
+        text=True,
+        timeout=10,
+    )
+    if state.stdout.strip() != "not-found":
+        subprocess.run(["systemctl", "--user", "stop", unit], check=True, timeout=30)
+    # A mounted filesystem is busy and rmdir fails. Keep the image in that case.
+    try:
+        target.rmdir()
+    except FileNotFoundError:
+        pass
+    target.with_suffix(".img").unlink(missing_ok=True)
+    target.with_suffix(".partial").unlink(missing_ok=True)

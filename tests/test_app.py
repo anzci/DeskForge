@@ -12,7 +12,7 @@ from werkzeug.security import check_password_hash
 
 from app import create_app
 from database import database_url, initialize
-from desktops import DesktopUnavailable
+from desktop_client import DesktopUnavailable
 
 
 class DeskForgeTest(unittest.TestCase):
@@ -109,6 +109,7 @@ class DeskForgeTest(unittest.TestCase):
             "auth.register success",
             "auth.login rejected",
             "auth.login success",
+            "auth.logout success",
         ):
             self.assertIn(event, result)
         for private in ("nikita", "wrong-secret", "alpine-desk"):
@@ -118,9 +119,7 @@ class DeskForgeTest(unittest.TestCase):
         self.ensure.side_effect = DesktopUnavailable("offline")
         with self.assertLogs(self.app.logger.name, level="ERROR"):
             self.submit("/register")
-        self.assertIn(
-            "Повторить запуск", self.client.get("/workspace").get_data(as_text=True)
-        )
+        self.assertIn("Запустить", self.client.get("/workspace").get_data(as_text=True))
         self.ensure.side_effect = None
         page = self.client.get("/workspace").get_data(as_text=True)
         token = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
@@ -155,7 +154,7 @@ class DeskForgeTest(unittest.TestCase):
             rows = self.client.get("/admin/desktops").get_json()["accounts"]
         self.assertEqual(probe.call_count, 2)
         self.assertEqual(
-            rows,
+            [{k: row[k] for k in ("username", "status")} for row in rows],
             [
                 {"username": "admin", "status": "Нет отклика"},
                 {"username": "student", "status": "Нет отклика"},
@@ -163,3 +162,81 @@ class DeskForgeTest(unittest.TestCase):
         )
         self.submit("/logout")
         self.assertEqual(self.client.get("/admin/desktops").status_code, 403)
+
+    def test_admin_can_delete_account_and_revoke_its_sessions(self):
+        from werkzeug.security import generate_password_hash
+
+        from database import account_desktops, create_admin
+
+        self.directory.mkdir()
+        (self.directory / "student").write_text(generate_password_hash("old-password"))
+        initialize(self.dsn, self.directory)
+        self.submit("/login", "student", "old-password")
+        student = self.client
+        target = dict(account_desktops(self.dsn))["student"]
+        url = f"/admin/accounts/{target}/delete"
+
+        def token(client):
+            return re.search(
+                r'name="csrf" value="([^"]+)"',
+                client.get("/workspace").get_data(as_text=True),
+            ).group(1)
+
+        self.assertEqual(
+            student.post(url, data={"csrf": token(student)}).status_code, 403
+        )
+        create_admin(self.dsn, "test-secret")
+        self.client = self.app.test_client()
+        self.submit("/login", "admin", "test-secret")
+        admin = dict(account_desktops(self.dsn))["admin"]
+        data = {"csrf": token(self.client)}
+        self.assertEqual(self.client.post(url).status_code, 400)
+        self.assertEqual(
+            self.client.post(f"/admin/accounts/{admin}/delete", data=data).status_code,
+            409,
+        )
+        with (
+            patch("app.Desktops.remove", side_effect=DesktopUnavailable),
+            self.assertLogs(self.app.logger.name, level="ERROR"),
+        ):
+            self.assertEqual(self.client.post(url, data=data).status_code, 503)
+        self.assertEqual(student.get("/workspace").status_code, 200)
+        with patch("app.Desktops.remove") as remove:
+            self.assertEqual(self.client.post(url, data=data).status_code, 204)
+            remove.assert_called_once_with(target)
+        self.assertEqual(student.get("/workspace").location, "/login")
+        initialize(self.dsn, self.directory)
+        self.assertNotIn("student", dict(account_desktops(self.dsn)))
+
+    def test_workspace_metrics_belong_to_current_account(self):
+        from database import account_desktops
+
+        self.assertEqual(self.client.get("/help").status_code, 200)
+        self.assertEqual(self.client.get("/status").status_code, 401)
+        self.submit("/register")
+        desk = dict(account_desktops(self.dsn))["nikita"]
+        sample = {"status": "Работает", "metrics": {"cpu": 6.5, "memory": 50}}
+        usage = {"used": 123, "total": 456}
+        with (
+            patch("app.Desktops.overview", return_value=sample) as overview,
+            patch("app.Desktops.disk", return_value=usage) as disk,
+        ):
+            response = self.client.get("/status")
+        self.assertEqual(response.get_json(), {**sample, "disk": usage})
+        disk.assert_called_once_with(desk)
+        overview.assert_called_once_with(desk)
+
+    def test_stop_and_home_keep_user_logged_in(self):
+        self.submit("/register")
+        page = self.client.get("/workspace").get_data(as_text=True)
+        csrf = re.search(r'name="csrf" value="([^"]+)"', page).group(1)
+        response = self.client.post(
+            "/workspace/start", data={"action": "stop", "csrf": csrf}
+        )
+        self.assertEqual(response.location, "/workspace")
+        self.assertEqual(self.ensure.call_args.args[1:], ("nikita",))
+        self.assertEqual(self.ensure.call_args.kwargs, {"stop": True})
+        self.assertIn(
+            "В личный кабинет", self.client.get("/home").get_data(as_text=True)
+        )
+        self.assertEqual(self.client.get("/workspace").status_code, 200)

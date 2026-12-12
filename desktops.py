@@ -1,26 +1,18 @@
 """Личный контейнер и передача VNC через авторизованный WebSocket."""
 
-import os
 import subprocess
-import threading
 import time
 from pathlib import Path
+from selectors import EVENT_READ, DefaultSelector
 
-import psycopg
-from simple_websocket import ConnectionClosed
-
-from disks import home_disk
+from desktop_client import DesktopUnavailable
+from disks import INSTANCE, home_disk, remove_home_disk
 
 PROBE = (Path(__file__).parent / "desktop/probe.py").read_text()
 
 
-class DesktopUnavailable(RuntimeError):
-    pass
-
-
-class Desktops:
-    def __init__(self, dsn, engine, image):
-        self.dsn = dsn
+class DesktopHost:
+    def __init__(self, engine, image):
         self.engine = engine
         self.image = image
 
@@ -60,96 +52,191 @@ class Desktops:
         except OSError:
             return "Не удалось проверить"
 
-    def ensure(self, username, restart=False):
-        with psycopg.connect(self.dsn) as conn:
-            # Serialize starts for the same account, including across web workers.
-            (desk_id,) = conn.execute(
-                "SELECT desktop_id FROM accounts WHERE username=%s FOR UPDATE",
-                (username,),
-            ).fetchone()
-            name = f"deskforge-{desk_id}"
-            try:
+    def stop(self, desktop_id):
+        subprocess.run(
+            [self.engine, "stop", "--ignore", "--time", "8", f"deskforge-{desktop_id}"],
+            check=True,
+            capture_output=True,
+            timeout=15,
+        )
 
-                def run(*args, check=True):
-                    return subprocess.run(
-                        [self.engine, *args],
-                        capture_output=True,
-                        check=check,
-                        text=True,
-                        timeout=30,
-                    )
+    def disk(self, desktop_id):
+        target = INSTANCE / "disks" / f"deskforge-{desktop_id}"
+        result = subprocess.run(
+            [
+                self.engine,
+                "unshare",
+                "sh",
+                "-c",
+                'mountpoint -q "$1" && stat -f -c "%S %b %f" "$1"',
+                "sh",
+                str(target),
+            ],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=False,
+        )
+        if result.returncode:
+            return None
+        size, blocks, free = map(int, result.stdout.split())
+        return {"used": size * (blocks - free), "total": size * blocks}
 
-                state = run(
-                    "container",
-                    "inspect",
-                    "--format",
-                    "{{.State.Running}} {{.Config.Image}}",
-                    name,
-                    check=False,
-                )
-                running, _, image = state.stdout.strip().partition(" ")
-                upgrade = bool(image and image != self.image)
-                if upgrade and (restart or running != "true"):
-                    # Reuse the home volume, keep the old writable layer for rollback.
-                    run("image", "inspect", self.image)
-                    if running == "true":
-                        run("stop", "--time", "4", name)
-                    run("rename", name, f"{name}-legacy-{time.time_ns()}")
-                    running = ""
-                if self.engine != "podman":
-                    raise DesktopUnavailable("Для дисков с квотой нужен Podman")
-                if running != "true":
-                    home = home_disk(name)
-                if not running:
-                    run(
-                        "run",
-                        "-d",
-                        "--init",
-                        "--tmpfs",
-                        "/tmp:rw,nosuid,nodev,size=128m,mode=1777",
-                        "--hostname",
-                        "alpine",
-                        "--restart",
-                        "on-failure:3",
-                        "--pull=never",
-                        "--name",
-                        name,
-                        "--network",
-                        "pasta:-t,none,-u,none,-T,10809",
-                        "--read-only",
-                        "--read-only-tmpfs=false",
-                        "--cap-drop",
-                        "ALL",
-                        "--security-opt",
-                        "no-new-privileges",
-                        "--user",
-                        "1000:1000",
-                        "--memory",
-                        "256m",
-                        "--memory-swap",
-                        "256m",
-                        "--cpus",
-                        "1",
-                        "--pids-limit",
-                        "256",
-                        "--volume",
-                        f"{home}:/home/deskforge",
-                        self.image,
-                    )
-                elif restart:
-                    run("restart", "--time", "4", name)
-                elif running != "true":
-                    run("start", name)
-                deadline = time.monotonic() + 22
-                while self.status(desk_id) != "Работает":
-                    if time.monotonic() >= deadline:
-                        raise DesktopUnavailable("Графическая сессия не отвечает.")
-                    time.sleep(0.6)
-            except (OSError, subprocess.SubprocessError) as exc:
-                raise DesktopUnavailable("Рабочий стол пока не запустился.") from exc
-
-    def bridge(self, desktop_id, ws, is_active):
+    def metrics(self, desktop_id):
         command = [
+            self.engine,
+            "stats",
+            "--interval",
+            "1",
+            "--no-reset",
+            "--format",
+            "{{.CPUPerc}} {{.MemPerc}}",
+            f"deskforge-{desktop_id}",
+        ]
+        # The first report is a lifetime average. Read the next sample.
+        try:
+            with subprocess.Popen(
+                command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
+            ) as proc:
+                try:
+                    deadline = time.monotonic() + 4
+                    data = bytearray()
+                    with DefaultSelector() as selector:
+                        selector.register(proc.stdout, EVENT_READ)
+                        while selector.select(max(0, deadline - time.monotonic())):
+                            chunk = proc.stdout.read(1024)
+                            if not chunk:
+                                break
+                            data.extend(chunk)
+                            if data.count(b"\n") >= 2:
+                                cpu, memory = data.splitlines()[1].decode().split()
+                                return {
+                                    "cpu": float(cpu.rstrip("%")),
+                                    "memory": float(memory.rstrip("%")),
+                                }
+                            if time.monotonic() >= deadline:
+                                break
+                finally:
+                    proc.kill()
+        except (OSError, ValueError):
+            pass
+        return None
+
+    def remove(self, desktop_id):
+        name = f"deskforge-{desktop_id}"
+
+        def run(*args, check=True):
+            return subprocess.run(
+                [self.engine, *args],
+                check=check,
+                capture_output=True,
+                text=True,
+                timeout=30,
+            )
+
+        try:
+            names = run("ps", "-a", "--format", "{{.Names}}").stdout.splitlines()
+            backups = [
+                candidate
+                for candidate in names
+                if candidate in {f"{name}-legacy", f"{name}-prelockfix"}
+                or candidate.startswith(f"{name}-legacy-")
+            ]
+            run("rm", "--force", "--ignore", "--time", "3", name, *backups)
+            volume = f"{name}-home"
+            exists = run("volume", "exists", volume, check=False)
+            if exists.returncode == 0:
+                run("volume", "rm", volume)
+            elif exists.returncode != 1:
+                exists.check_returncode()
+            remove_home_disk(name)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise DesktopUnavailable("Не удалось удалить рабочий стол.") from exc
+
+    def ensure(self, desktop_id, restart=False):
+        name = f"deskforge-{desktop_id}"
+        try:
+
+            def run(*args, check=True):
+                return subprocess.run(
+                    [self.engine, *args],
+                    capture_output=True,
+                    check=check,
+                    text=True,
+                    timeout=30,
+                )
+
+            state = run(
+                "container",
+                "inspect",
+                "--format",
+                "{{.State.Running}} {{.Config.Image}}",
+                name,
+                check=False,
+            )
+            running, _, image = state.stdout.strip().partition(" ")
+            upgrade = bool(image and image != self.image)
+            if upgrade and (restart or running != "true"):
+                # Reuse the home volume, keep the old writable layer for rollback.
+                run("image", "inspect", self.image)
+                if running == "true":
+                    run("stop", "--time", "4", name)
+                run("rename", name, f"{name}-legacy-{time.time_ns()}")
+                running = ""
+            if self.engine != "podman":
+                raise DesktopUnavailable("Для дисков с квотой нужен Podman")
+            if running != "true":
+                home = home_disk(name)
+            if not running:
+                run(
+                    "run",
+                    "-d",
+                    "--init",
+                    "--tmpfs",
+                    "/tmp:rw,nosuid,nodev,size=128m,mode=1777",
+                    "--hostname",
+                    "alpine",
+                    "--restart",
+                    "on-failure:3",
+                    "--pull=never",
+                    "--name",
+                    name,
+                    "--network",
+                    "pasta:-t,none,-u,none,-T,10809",
+                    "--read-only",
+                    "--read-only-tmpfs=false",
+                    "--cap-drop",
+                    "ALL",
+                    "--security-opt",
+                    "no-new-privileges",
+                    "--user",
+                    "1000:1000",
+                    "--memory",
+                    "256m",
+                    "--memory-swap",
+                    "256m",
+                    "--cpus",
+                    "1",
+                    "--pids-limit",
+                    "256",
+                    "--volume",
+                    f"{home}:/home/deskforge",
+                    self.image,
+                )
+            elif restart:
+                run("restart", "--time", "4", name)
+            elif running != "true":
+                run("start", name)
+            deadline = time.monotonic() + 22
+            while self.status(desktop_id) != "Работает":
+                if time.monotonic() >= deadline:
+                    raise DesktopUnavailable("Графическая сессия не отвечает.")
+                time.sleep(0.6)
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise DesktopUnavailable("Рабочий стол пока не запустился.") from exc
+
+    def vnc_command(self, desktop_id):
+        return [
             self.engine,
             "exec",
             "-i",
@@ -158,47 +245,3 @@ class Desktops:
             "127.0.0.1",
             "5900",
         ]
-        with subprocess.Popen(
-            command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0
-        ) as proc:
-
-            def send_screen():
-                try:
-                    while chunk := os.read(proc.stdout.fileno(), 65536):
-                        ws.send(chunk)
-                except (ConnectionClosed, OSError):
-                    pass
-                finally:
-                    if ws.connected:
-                        try:
-                            ws.close()
-                        except (ConnectionClosed, OSError):
-                            pass
-
-            reader = threading.Thread(target=send_screen, daemon=True)
-            reader.start()
-            try:
-                next_check = time.monotonic() + 5
-                while ws.connected:
-                    if time.monotonic() >= next_check:
-                        if not is_active():
-                            break
-                        next_check = time.monotonic() + 5
-                    frame = ws.receive(timeout=1)
-                    if frame is not None:
-                        if not isinstance(frame, bytes):
-                            break
-                        view = memoryview(frame)
-                        while view:
-                            view = view[proc.stdin.write(view) :]
-            except (ConnectionClosed, BrokenPipeError):
-                pass
-            finally:
-                proc.stdin.close()
-                if proc.poll() is None:
-                    proc.terminate()
-                try:
-                    proc.wait(timeout=3)
-                except subprocess.TimeoutExpired:
-                    proc.kill()
-                reader.join(timeout=3)

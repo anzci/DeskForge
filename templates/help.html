@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Помощь · DeskForge{% endblock %}
+{% block content %}
+<article class="help-page">
+  <header>
+    <h1>Помощь</h1>
+    <p class="lede">DeskForge — учебный проект по DevOps. Он запускает личный рабочий стол Alpine Linux с Xfce прямо в браузере.</p>
+    <a class="navlink" href="{{ url_for('home') }}">{{ 'Вернуться в кабинет' if session.get('user') else 'Перейти ко входу' }}</a>
+  </header>
+  <div class="help-grid">
+    <section>
+      <h2>Открыть веб-сайт</h2>
+      <p>Открой меню Xfce и запусти Dillo. Он подходит для документации и простых сайтов. Страницы, которым нужен JavaScript, в нём не заработают.</p>
+    </section>
+    <section>
+      <h2>Установить программу</h2>
+      <p>Открой терминал и выполни команды. Программы устанавливаются в личную папку, поэтому <code>sudo</code> не нужен.</p>
+      <pre><code>apk update
+apk add tree</code></pre>
+    </section>
+    <section>
+      <h2>Сохранить файлы</h2>
+      <p>Сохраняй работу в домашнюю папку, например в <code>~/Documents</code>. Файлы и установленные пакеты там сохраняются после перезагрузки. Временная папка <code>/tmp</code> очищается.</p>
+    </section>
+    <section id="troubleshooting">
+      <h2>Если стол не отвечает</h2>
+      <p>Вернись в кабинет и нажми «Перезагрузить». Перед этим сохрани открытые документы. Если проблема повторяется, передай администратору свой логин и статус стола из кабинета.</p>
+    </section>
+  </div>
+</article>
+{% endblock %}
