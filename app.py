@@ -1,6 +1,6 @@
 """DeskForge, личный рабочий стол Alpine Linux в браузере."""
 
-from flask import Flask
+from flask import Flask, render_template
 
 
 def create_app():
@@ -8,6 +8,6 @@ def create_app():
 
     @app.get("/")
     def home():
-        return "DeskForge — личный рабочий стол Alpine Linux в браузере."
+        return render_template("home.html")
 
     return app
