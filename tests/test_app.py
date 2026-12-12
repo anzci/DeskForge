@@ -138,3 +138,27 @@ class DeskForgeTest(unittest.TestCase):
         self.assertEqual(
             self.submit("/login", "old", "old-password").location, "/workspace"
         )
+
+    def test_only_admin_sees_users_and_live_status(self):
+        from database import create_admin
+
+        self.assertEqual(self.client.get("/admin/desktops").status_code, 403)
+        self.assertEqual(self.submit("/register", "Admin").status_code, 400)
+        self.submit("/register", "student")
+        self.assertEqual(self.client.get("/admin/desktops").status_code, 403)
+        self.assertNotIn("Эскиз", self.client.get("/workspace").get_data(as_text=True))
+        self.submit("/logout")
+        create_admin(self.dsn, "test-secret")
+        self.submit("/login", "admin", "test-secret")
+        with patch("app.Desktops.status", return_value="Нет отклика") as probe:
+            rows = self.client.get("/admin/desktops").get_json()["accounts"]
+        self.assertEqual(probe.call_count, 2)
+        self.assertEqual(
+            rows,
+            [
+                {"username": "admin", "status": "Нет отклика"},
+                {"username": "student", "status": "Нет отклика"},
+            ],
+        )
+        self.submit("/logout")
+        self.assertEqual(self.client.get("/admin/desktops").status_code, 403)

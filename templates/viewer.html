@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Alpine Linux · {{ session.user }} · DeskForge</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="viewer">
+  <header>
+    <a href="/workspace">‹ Кабинет</a>
+    <span id="connection" role="status">Подключение…</span>
+    <button id="fullscreen">На весь экран</button>
+  </header>
+  <main id="screen" aria-label="Рабочий стол Alpine Linux"></main>
+  <script type="module" src="/static/viewer.js"></script>
+</body>
+</html>

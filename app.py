@@ -4,6 +4,7 @@ import hmac
 import logging
 import os
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from urllib.parse import urlsplit
@@ -23,9 +24,11 @@ from flask_sock import Sock
 from accounts import FormError, authenticate, register
 from database import (
     INSTANCE,
+    account_desktops,
     database_url,
     desktop_for_session,
     end_session,
+    is_admin,
     new_session,
 )
 from desktops import Desktops, DesktopUnavailable
@@ -52,7 +55,7 @@ def create_app(config=None):
     app.config.from_mapping(
         DATABASE_URL=database_url(),
         ENGINE=os.environ.get("DESKFORGE_ENGINE", "docker"),
-        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v1"),
+        IMAGE=os.environ.get("DESKFORGE_IMAGE", "localhost/deskforge-desktop:v2"),
         NOVNC_DIR=INSTANCE / "novnc",
         SOCK_SERVER_OPTIONS={"subprotocols": ["binary"], "max_message_size": 2**20},
         MAX_CONTENT_LENGTH=16 * 1024,
@@ -67,9 +70,9 @@ def create_app(config=None):
     desktops = Desktops(dsn, app.config["ENGINE"], app.config["IMAGE"])
     sock = Sock(app)
 
-    def prepare():
+    def prepare(restart=False):
         try:
-            desktops.ensure(session["user"])
+            desktops.ensure(session["user"], restart=restart)
         except DesktopUnavailable:
             app.logger.exception("desktop.start failed")
             session["desktop_error"] = True
@@ -98,6 +101,8 @@ def create_app(config=None):
 
     @app.get("/")
     def home():
+        if session.get("user"):
+            return redirect("/workspace")
         return render_template("home.html")
 
     @app.route("/register", methods=["GET", "POST"])
@@ -138,13 +143,39 @@ def create_app(config=None):
     def workspace():
         if not session.get("user"):
             return redirect("/login")
-        return render_template("workspace.html")
+        return render_template("workspace.html", admin=is_admin(dsn, session["user"]))
+
+    @app.get("/status")
+    def status():
+        if not session.get("user"):
+            abort(401)
+        desk_id = desktop_for_session(dsn, session["sid"])
+        return {"status": desktops.status(desk_id)}, {"Cache-Control": "no-store"}
+
+    @app.get("/admin/desktops")
+    def admin_desktops():
+        if not session.get("user") or not is_admin(dsn, session["user"]):
+            abort(403)
+        accounts = account_desktops(dsn)
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            states = pool.map(desktops.status, [desk for _, desk in accounts])
+            rows = [
+                {"username": name, "status": state}
+                for (name, _), state in zip(accounts, states)
+            ]
+        return {"accounts": rows}, {"Cache-Control": "no-store"}
+
+    @app.get("/session")
+    def viewer():
+        if not session.get("user"):
+            return redirect("/login")
+        return render_template("viewer.html")
 
     @app.post("/workspace/start")
     def start():
         if not session.get("user"):
             return redirect("/login")
-        prepare()
+        prepare(request.form.get("action") == "restart")
         return redirect(url_for("workspace"), code=303)
 
     @app.get("/desktop/<path:asset>")

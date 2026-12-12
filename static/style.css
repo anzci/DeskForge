@@ -40,3 +40,32 @@ figcaption{margin-top:16px;flex-wrap:wrap}
 .fields label:not(:first-of-type){margin-top:12px}
 .fields input:not([type="hidden"]){width:100%;min-height:44px;background:#fff;border:1px solid #738986;border-radius:5px;padding:10px 12px;color:var(--ink);font:inherit}
 .fields .cta{justify-self:start;margin-top:16px}.error{margin:0;color:#963022;font-size:14px}
+
+[hidden] {display:none!important}
+main:has(.cabinet) {align-content:start}
+.cabinet {width:min(960px,100%);margin:clamp(28px,6vh,66px) auto;min-width:0}
+.row,.identity,.actions,.actions form {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.row {justify-content:space-between}
+.heading {margin-bottom:32px}
+.heading h1 {font-size:clamp(34px,4vw,54px)}
+.identity {font-weight:600;overflow-wrap:anywhere;gap:12px}
+.identity b {background:#d6e5dc;border-radius:50%;width:44px;line-height:44px;text-align:center}
+.identity small,dt,#checked {display:block;color:var(--muted);font-weight:400;font-size:14px;margin-top:3px}
+.machine {padding:clamp(18px,3vw,34px);background:#fcfdf9;border:1px solid var(--line);border-radius:12px;margin-bottom:40px}
+.cabinet h2 {margin:0;font-size:clamp(22px,2.4vw,30px);letter-spacing:-.04em}
+.machine em {font:normal 1em Georgia,serif;color:var(--muted)}
+.state {display:inline-flex;align-items:center;gap:9px;color:#884d14;font-size:15px}
+.state:before {content:"";width:9px;height:9px;background:currentColor;border-radius:50%}
+.ready {color:#21704f}
+dl {display:grid;grid-template-columns:repeat(4,1fr);gap:22px;border-block:1px solid var(--line);padding:24px 0;margin:26px 0}
+dd {margin:7px 0 0;font-weight:600;overflow-wrap:anywhere}
+.actions,.actions form {gap:22px}
+.cabinet .as-link {color:var(--deep);font-size:15px}
+.cabinet table {border-collapse:collapse;width:100%;text-align:left;table-layout:fixed}
+.cabinet :is(th,td) {border-bottom:1px solid var(--line);padding:14px 0;overflow-wrap:anywhere}
+@media(max-width:740px){dl{grid-template-columns:repeat(2,minmax(0,1fr))}.actions{gap:12px}}
+.viewer {height:100dvh;overflow:hidden;background:#142b31;color:white}
+.viewer header {display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 18px;font-size:14px}
+.viewer :is(a,button) {color:white;background:none;border:0;font:inherit;cursor:pointer;padding:6px}
+.viewer main {display:block;min-height:0;overflow:hidden}
+.viewer main:fullscreen {background:#142b31}

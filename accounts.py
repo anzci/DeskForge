@@ -16,6 +16,8 @@ class FormError(ValueError):
 
 
 def register(dsn, username, password):
+    if username.lower() == "admin":
+        raise FormError("username", "Это имя зарезервировано.")
     if not LOGIN.fullmatch(username):
         raise FormError(
             "username",

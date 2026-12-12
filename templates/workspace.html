@@ -1,21 +1,36 @@
 {% extends "base.html" %}
-{% block title %}Мой стол · DeskForge{% endblock %}
+{% block title %}Личный кабинет · DeskForge{% endblock %}
 {% block content %}
-<div class="spread">
-  <section class="intro">
-    <p class="account-name">Аккаунт <strong>{{ session.user }}</strong></p>
-    <h1>Мой стол <em lang="en">Alpine.</em></h1>
-    {% if session.desktop_error %}
-      <p class="lede" role="alert">Не удалось запустить рабочий стол. Ваш аккаунт и файлы сохранены.</p>
-    {% else %}
-      <p class="lede">Откройте терминал или файловый менеджер в меню Xfce. Всё, что вы сохраните в домашней папке, останется там после выхода.</p>
-      <a class="cta" href="{{ url_for('desktop_asset', asset='vnc.html', autoconnect=1, resize='scale', path='/desktop/socket') }}">Открыть рабочий стол</a>
-    {% endif %}
-    <form method="post" action="{{ url_for('start') }}">
-      <input type="hidden" name="csrf" value="{{ csrf }}">
-      <button class="as-link" type="submit">{{ 'Повторить запуск' if session.desktop_error else 'Проверить и запустить снова' }}</button>
-    </form>
-  </section>
-  {% include "preview.html" %}
-</div>
+<section class="cabinet">
+  <div class="row heading">
+    <h1>Личный кабинет</h1>
+    <div class="identity"><b>{{ session.user[0]|upper }}</b><div>{{ session.user }}<small>{{ 'Администратор' if admin else 'Пользователь' }}</small></div></div>
+  </div>
+  <div class="machine">
+    <div class="row">
+      <h2>Alpine Linux <em>· Xfce</em></h2>
+      <span class="state" id="status" role="status">Проверяем…</span>
+    </div>
+    <dl>
+      <div><dt>Процессор</dt><dd>1 ядро</dd></div>
+      <div><dt>Память</dt><dd>768 МиБ</dd></div>
+      <div><dt>Экран</dt><dd>1440 × 900</dd></div>
+      <div><dt>Домашняя папка</dt><dd>/home/deskforge</dd></div>
+    </dl>
+    <div class="actions">
+      <a class="cta" id="connect" href="/session" {% if session.desktop_error %}hidden{% endif %}>Открыть рабочий стол</a>
+      <form method="post" action="/workspace/start">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="cta" id="retry" {% if not session.desktop_error %}hidden{% endif %}>Повторить запуск</button>
+        <button class="as-link" name="action" value="restart">Перезагрузить</button>
+      </form>
+    </div>
+  </div>
+  {% if admin %}
+  <div class="row"><h2>Пользователи</h2><button class="as-link" id="refresh">Обновить</button></div>
+  <p id="checked" role="status">Проверяем сеансы…</p>
+  <table><thead><tr><th>Логин</th><th>Рабочий стол</th></tr></thead><tbody id="users"></tbody></table>
+  {% endif %}
+</section>
+<script src="/static/workspace.js" defer></script>
 {% endblock %}

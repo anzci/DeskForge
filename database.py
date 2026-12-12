@@ -34,6 +34,9 @@ def initialize(dsn, legacy):
                 expires_at timestamptz NOT NULL DEFAULT now() + interval '7 days'
             )
         """)
+        conn.execute(
+            "ALTER TABLE accounts ADD COLUMN IF NOT EXISTS is_admin boolean NOT NULL DEFAULT false"
+        )
         if legacy.is_dir():
             for path in legacy.iterdir():
                 if (
@@ -42,7 +45,7 @@ def initialize(dsn, legacy):
                     and not path.is_symlink()
                 ):
                     conn.execute(
-                        "INSERT INTO accounts VALUES (%s, %s, %s) "
+                        "INSERT INTO accounts (username,password_hash,desktop_id) VALUES (%s, %s, %s) "
                         "ON CONFLICT (username) DO NOTHING",
                         (path.name.lower(), path.read_text(encoding="utf-8"), uuid4()),
                     )
@@ -73,6 +76,36 @@ def desktop_for_session(dsn, sid):
 def end_session(dsn, sid):
     with psycopg.connect(dsn) as conn:
         conn.execute("DELETE FROM web_sessions WHERE id=%s", (sid,))
+
+
+def create_admin(dsn, password):
+    from werkzeug.security import generate_password_hash
+
+    with psycopg.connect(dsn) as conn:
+        conn.execute(
+            "INSERT INTO accounts (username,password_hash,desktop_id,is_admin) "
+            "VALUES ('admin',%s,%s,true) ON CONFLICT (username) DO NOTHING",
+            (generate_password_hash(password), uuid4()),
+        )
+        if not conn.execute(
+            "SELECT is_admin FROM accounts WHERE username='admin'"
+        ).fetchone()[0]:
+            raise ValueError("Имя admin уже занято обычным пользователем.")
+
+
+def is_admin(dsn, username):
+    with psycopg.connect(dsn) as conn:
+        row = conn.execute(
+            "SELECT is_admin FROM accounts WHERE username=%s", (username,)
+        ).fetchone()
+        return bool(row and row[0])
+
+
+def account_desktops(dsn):
+    with psycopg.connect(dsn) as conn:
+        return conn.execute(
+            "SELECT username,desktop_id FROM accounts ORDER BY username"
+        ).fetchall()
 
 
 if __name__ == "__main__":

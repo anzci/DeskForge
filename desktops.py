@@ -4,9 +4,12 @@ import os
 import subprocess
 import threading
 import time
+from pathlib import Path
 
 import psycopg
 from simple_websocket import ConnectionClosed
+
+PROBE = (Path(__file__).parent / "desktop/probe.py").read_text()
 
 
 class DesktopUnavailable(RuntimeError):
@@ -19,7 +22,43 @@ class Desktops:
         self.engine = engine
         self.image = image
 
-    def ensure(self, username):
+    def status(self, desktop_id):
+        name = f"deskforge-{desktop_id}"
+        try:
+            state = subprocess.run(
+                [
+                    self.engine,
+                    "container",
+                    "inspect",
+                    "--format",
+                    "{{.State.Status}}",
+                    name,
+                ],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                check=False,
+            )
+            if state.returncode:
+                if "no such" in state.stderr.lower():
+                    return "Не создан"
+                return "Не удалось проверить"
+            if state.stdout.strip() != "running":
+                return "Остановлен"
+            result = subprocess.run(
+                [self.engine, "exec", name, "python3", "-c", PROBE],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=6,
+                check=False,
+            )
+            return "Работает" if result.returncode == 0 else "Нет отклика"
+        except subprocess.TimeoutExpired:
+            return "Нет отклика"
+        except OSError:
+            return "Не удалось проверить"
+
+    def ensure(self, username, restart=False):
         with psycopg.connect(self.dsn) as conn:
             # Serialize starts for the same account, including across web workers.
             (desk_id,) = conn.execute(
@@ -42,14 +81,30 @@ class Desktops:
                     "container",
                     "inspect",
                     "--format",
-                    "{{.State.Running}}",
+                    "{{.State.Running}} {{.Config.Image}}",
                     name,
                     check=False,
                 )
-                if state.returncode:
+                running, _, image = state.stdout.strip().partition(" ")
+                upgrade = image.endswith("deskforge-desktop:v1") and image != self.image
+                if upgrade and (restart or running != "true"):
+                    # Reuse the home volume, keep the old writable layer for rollback.
+                    run("image", "inspect", self.image)
+                    if running == "true":
+                        run("stop", "--time", "4", name)
+                    run("rename", name, f"{name}-legacy-{time.time_ns()}")
+                    running = ""
+                if not running:
                     run(
                         "run",
                         "-d",
+                        "--init",
+                        "--tmpfs",
+                        "/tmp:rw,nosuid,nodev,size=128m,mode=1777",
+                        "--hostname",
+                        "alpine",
+                        "--restart",
+                        "on-failure:3",
                         "--pull=never",
                         "--name",
                         name,
@@ -71,19 +126,15 @@ class Desktops:
                         f"{name}-home:/home/deskforge",
                         self.image,
                     )
-                elif state.stdout.strip() != "true":
+                elif restart:
+                    run("restart", "--time", "4", name)
+                elif running != "true":
                     run("start", name)
-                # Wait for Xfce and the RFB server before showing the connect button.
-                run(
-                    "exec",
-                    name,
-                    "sh",
-                    "-c",
-                    "for i in $(seq 1 80); do "
-                    "if pidof xfce4-session >/dev/null && "
-                    '[ "$(timeout 1 nc 127.0.0.1 5900 | head -c 3)" = RFB ]; '
-                    "then exit 0; fi; sleep 0.2; done; exit 1",
-                )
+                deadline = time.monotonic() + 22
+                while self.status(desk_id) != "Работает":
+                    if time.monotonic() >= deadline:
+                        raise DesktopUnavailable("Графическая сессия не отвечает.")
+                    time.sleep(0.6)
             except (OSError, subprocess.SubprocessError) as exc:
                 raise DesktopUnavailable("Рабочий стол пока не запустился.") from exc
 

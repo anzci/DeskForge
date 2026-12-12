@@ -10,4 +10,4 @@ if [[ -z "${DESKFORGE_ENGINE:-}" ]]; then
     fi
 fi
 export DESKFORGE_ENGINE
-export DESKFORGE_IMAGE="${DESKFORGE_IMAGE:-localhost/deskforge-desktop:v1}"
+export DESKFORGE_IMAGE="${DESKFORGE_IMAGE:-localhost/deskforge-desktop:v2}"
