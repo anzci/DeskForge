@@ -95,6 +95,20 @@ class DesktopHost:
         ]
         # The first report is a lifetime average. Read the next sample.
         try:
+            limit = subprocess.run(
+                [
+                    self.engine,
+                    "inspect",
+                    "--format",
+                    "{{.HostConfig.Memory}}",
+                    f"deskforge-{desktop_id}",
+                ],
+                capture_output=True,
+                text=True,
+                timeout=4,
+                check=True,
+            )
+            memory_limit = int(limit.stdout) // 1024**2
             with subprocess.Popen(
                 command, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, bufsize=0
             ) as proc:
@@ -113,12 +127,13 @@ class DesktopHost:
                                 return {
                                     "cpu": float(cpu.rstrip("%")),
                                     "memory": float(memory.rstrip("%")),
+                                    "memory_limit_mib": memory_limit,
                                 }
                             if time.monotonic() >= deadline:
                                 break
                 finally:
                     proc.kill()
-        except (OSError, ValueError):
+        except (OSError, ValueError, subprocess.SubprocessError):
             pass
         return None
 
@@ -203,22 +218,28 @@ class DesktopHost:
                     name,
                     "--network",
                     "pasta:-t,none,-u,none,-T,10809",
+                    # Firefox content processes need writable shared memory.
+                    "--shm-size",
+                    "128m",
                     "--read-only",
-                    "--read-only-tmpfs=false",
+                    "--read-only-tmpfs=true",
                     "--cap-drop",
                     "ALL",
+                    # Let Firefox create its own nested sandbox.
+                    "--cap-add",
+                    "SYS_CHROOT",
                     "--security-opt",
                     "no-new-privileges",
                     "--user",
                     "1000:1000",
                     "--memory",
-                    "256m",
+                    "1024m",
                     "--memory-swap",
-                    "256m",
+                    "1024m",
                     "--cpus",
                     "1",
                     "--pids-limit",
-                    "256",
+                    "768",
                     "--volume",
                     f"{home}:/home/deskforge",
                     self.image,

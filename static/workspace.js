@@ -35,9 +35,10 @@ async function removeAccount(account, button) {
 }
 
 function resourceLabels(metrics) {
+  const limit = metrics?.memory_limit_mib;
   return [
     Number.isFinite(metrics?.cpu) ? `${numbers.format(metrics.cpu)} %` : '—',
-    Number.isFinite(metrics?.memory) ? `${numbers.format(metrics.memory * 2.56)} / 256 МиБ` : '—'
+    Number.isFinite(metrics?.memory) && limit > 0 ? `${numbers.format(metrics.memory * limit / 100)} / ${numbers.format(limit)} МиБ` : '—'
   ];
 }
 
@@ -60,7 +61,7 @@ function showDisk(disk) {
   const label = document.querySelector('#disk-value');
   const unavailable = !disk?.total;
   bar.classList.toggle('metric-unavailable', unavailable);
-  label.textContent = unavailable ? '— / 1 ГиБ' :
+  label.textContent = unavailable ? '— / 2 ГиБ' :
     `${numbers.format(disk.used / 2 ** 20)} / ${numbers.format(disk.total / 2 ** 20)} МиБ`;
   if (!unavailable) {
     bar.value = disk.used / disk.total * 100;

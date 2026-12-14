@@ -8,11 +8,13 @@ from concurrent.futures import ThreadPoolExecutor
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from tempfile import NamedTemporaryFile
+from time import perf_counter
 from urllib.parse import urlsplit
 
 from flask import (
     Flask,
     abort,
+    g,
     redirect,
     render_template,
     request,
@@ -21,6 +23,15 @@ from flask import (
     url_for,
 )
 from flask_sock import Sock
+from prometheus_client import (
+    CONTENT_TYPE_LATEST,
+    CollectorRegistry,
+    Counter,
+    Gauge,
+    Histogram,
+    Summary,
+    generate_latest,
+)
 
 from accounts import FormError, authenticate, register
 from database import (
@@ -79,6 +90,45 @@ def create_app(config=None):
     handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
     auth_log.addHandler(handler)
     app.extensions["auth_log_handler"] = handler
+    registry = CollectorRegistry()
+    labels = ("method", "path")
+    requests = Counter(
+        "http_requests_total", "Requests", (*labels, "status"),
+        registry=registry,
+    )
+    last = Gauge("http_response_time_seconds", "Last response",
+                 labels, registry=registry)
+    duration = Summary("http_request_duration_seconds", "Duration",
+                       labels, registry=registry)
+    histogram = Histogram(
+        "http_response_time_histogram_seconds", "Response time",
+        labels, buckets=(0.01, 0.05, 0.1, 0.5, 1, 2, 5),
+        registry=registry,
+    )
+
+    @app.before_request
+    def start_timer():
+        g.started = perf_counter()
+
+    @app.after_request
+    def record_metrics(response):
+        if request.path != "/metrics":
+            path = request.url_rule.rule if request.url_rule else "404"
+            key = (request.method, path)
+            elapsed = perf_counter() - g.started
+            requests.labels(*key, str(response.status_code)).inc()
+            last.labels(*key).set(elapsed)
+            duration.labels(*key).observe(elapsed)
+            histogram.labels(*key).observe(elapsed)
+            if path == "/help":
+                auth_log.info("help.open status=%s", response.status_code)
+        return response
+
+    @app.get("/metrics")
+    def metrics():
+        return generate_latest(registry), 200, {
+            "Content-Type": CONTENT_TYPE_LATEST
+        }
     if not app.secret_key:
         app.secret_key = secret_key()
     dsn = app.config["DATABASE_URL"]

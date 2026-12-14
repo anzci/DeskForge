@@ -1,4 +1,4 @@
-"""Private 1 GiB ext4 home images in the rootless Podman mount namespace."""
+"""Private 2 GiB ext4 home images in the rootless Podman mount namespace."""
 
 import subprocess
 import time
@@ -30,7 +30,7 @@ def home_disk(name):
     if not image.exists():
         temporary = image.with_suffix(".partial")
         with temporary.open("wb") as file:
-            file.truncate(1024**3)
+            file.truncate(2 * 1024**3)
         options = ["-q", "-m", "0", "-O", "^has_journal", "-E", "root_owner=1000:1000"]
         volume = f"{name}-home"
         exists = run("podman", "volume", "exists", volume, check=False)
