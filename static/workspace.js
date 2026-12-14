@@ -61,7 +61,7 @@ function showDisk(disk) {
   const label = document.querySelector('#disk-value');
   const unavailable = !disk?.total;
   bar.classList.toggle('metric-unavailable', unavailable);
-  label.textContent = unavailable ? '— / 1 ГиБ' :
+  label.textContent = unavailable ? '— / 2 ГиБ' :
     `${numbers.format(disk.used / 2 ** 20)} / ${numbers.format(disk.total / 2 ** 20)} МиБ`;
   if (!unavailable) {
     bar.value = disk.used / disk.total * 100;
