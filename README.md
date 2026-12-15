@@ -14,6 +14,73 @@ sudo dnf install python3 postgresql-server postgresql podman passt e2fsprogs fus
 
 Откройте [DeskForge](http://127.0.0.1:5050), зарегистрируйтесь и нажмите **Открыть рабочий стол**. В меню Xfce доступны приложения. При первом запуске установка скачивает пакеты и собирает образ. Повторный запуск сайта выполняется через `./scripts/run.sh`. Чтобы открыть стол с другого компьютера, выполните там `ssh -N -L 5050:127.0.0.1:5050 USER@HOST`, указав ваш логин Fedora и адрес машины. Затем откройте тот же локальный адрес в браузере.
 
+## Запуск и остановка служб на Fedora
+
+После клонирования выполните `./scripts/setup.sh` из корня проекта. Скрипт
+подготовит локальную PostgreSQL и установит сокет агента. Если хотите запускать
+сайт в фоне через systemd, создайте службу портала один раз из корня проекта.
+
+```bash
+mkdir -p ~/.config/systemd/user
+cat > ~/.config/systemd/user/deskforge-portal.service <<EOF
+[Unit]
+Description=DeskForge Portal
+
+[Service]
+Type=exec
+WorkingDirectory=$PWD
+ExecStart="$PWD/scripts/run.sh"
+KillMode=process
+Restart=on-failure
+EOF
+systemctl --user daemon-reload
+```
+
+Запуск, проверка и остановка сайта выполняются без `sudo`.
+
+```bash
+systemctl --user start deskforge-portal
+systemctl --user status deskforge-portal --no-pager
+systemctl --user stop deskforge-portal
+```
+
+После запуска откройте [DeskForge](http://127.0.0.1:5050). Портал сам
+запускает сокет агента, а systemd запускает агент при первом обращении.
+Если сайт сейчас работает в терминале через `./scripts/run.sh`, сначала
+завершите его через Ctrl+C.
+
+Остановка портала закрывает доступ через сайт. Запущенные рабочие столы
+продолжают работать. Чтобы освободить их ресурсы, сохраните файлы и нажмите
+**Остановить** в кабинете каждого нужного рабочего стола перед остановкой портала.
+
+### Мониторинг
+
+Эти службы запускаются отдельно после установки и настройки мониторинга
+по ЛР №10. Выполняйте команды для тех служб, которые у вас установлены.
+
+```bash
+sudo systemctl start grafana-server prometheus loki promtail node_exporter
+systemctl is-active grafana-server prometheus loki promtail node_exporter
+```
+
+Если настроена пользовательская служба Podman Exporter, запускайте её без
+`sudo`, чтобы она видела рабочие столы вашего пользователя.
+
+```bash
+systemctl --user start podman-exporter
+systemctl --user is-active podman-exporter
+```
+
+Откройте [Grafana](http://127.0.0.1:3000) для просмотра графиков и логов.
+Проверить сбор метрик можно в [Prometheus Targets](http://127.0.0.1:9090/targets).
+
+Чтобы остановить мониторинг:
+
+```bash
+systemctl --user stop podman-exporter
+sudo systemctl stop grafana-server prometheus loki promtail node_exporter
+```
+
 ## Данные
 
 PostgreSQL работает от текущего пользователя и по умолчанию хранит кластер в `instance/pgdata/`. Скрипт создаёт базу `deskforge`. Flask подключается через psycopg по Unix-сокету `instance/socket/`. В `accounts` лежат логин, солёный хеш пароля и UUID стола. В `web_sessions` хранятся сессии с датой окончания. При первом запуске скрипт импортирует существующие хеши из `instance/accounts/`; повторный запуск сохраняет записи в базе. Для подключения к своему PostgreSQL задайте `DATABASE_URL`.
