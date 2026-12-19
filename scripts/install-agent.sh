@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source scripts/engine.sh
+DESKFORGE_IMAGE="${DESKFORGE_IMAGE:-localhost/deskforge-desktop:v9}"
 unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
 mkdir -p "$unit_dir"
 # Escape systemd specifiers and quoted path characters.

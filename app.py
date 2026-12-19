@@ -33,16 +33,18 @@ from prometheus_client import (
     generate_latest,
 )
 
-from accounts import FormError, authenticate, register
 from database import (
     INSTANCE,
+    FormError,
     account_desktops,
+    authenticate,
     database_url,
     delete_account,
     desktop_for_session,
     end_session,
     is_admin,
     new_session,
+    register,
 )
 from desktop_client import Desktops, DesktopUnavailable
 
