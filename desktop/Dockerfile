@@ -10,10 +10,6 @@ RUN apk add --no-cache adwaita-icon-theme bash xdg-user-dirs xfce4-taskmanager x
     && mkdir -p /tmp/.X11-unix /tmp/.ICE-unix \
     && chmod 1777 /tmp/.X11-unix /tmp/.ICE-unix
 
-COPY --chmod=755 start.sh /usr/local/bin/start-desktop
-USER 1000:1000
-CMD ["/usr/local/bin/start-desktop"]
-
 USER root
 RUN apk add --no-cache dillo ca-certificates curl wget nano git zip unzip xarchiver \
     xfce4-screenshooter ristretto galculator htop openssh-client-default \
@@ -25,13 +21,6 @@ WORKDIR /home/deskforge
 COPY packages.sh /etc/bash/deskforge-packages.sh
 
 USER root
-RUN apk add --no-cache tinyproxy
-COPY --chmod=755 proxy.sh /usr/local/bin/deskforge-proxy
-ENV http_proxy=http://127.0.0.1:8118 https_proxy=http://127.0.0.1:8118 \
-    no_proxy=localhost,127.0.0.1,::1
-USER 1000:1000
-
-USER root
 RUN apk add --no-cache firefox-esr abiword gnumeric atril \
     gvfs tumbler xfce4-appfinder xfce4-notifyd sqlite make \
     && ln -sf /usr/bin/firefox-esr /usr/local/bin/browser \
@@ -40,11 +29,9 @@ COPY firefox-policies.json /etc/firefox/policies/policies.json
 COPY deskforge-firefox.desktop /usr/share/xfce4/helpers/deskforge-firefox.desktop
 ENV BROWSER=/usr/local/bin/browser
 RUN apk add --no-cache exo xdg-utils
-COPY --chmod=755 start-full.sh /usr/local/bin/start-full-desktop
+COPY --chmod=755 start.sh /usr/local/bin/start-desktop
 USER 1000:1000
-CMD ["/usr/local/bin/start-full-desktop"]
-
-COPY terminal.sh /etc/bash/deskforge-terminal.sh
+CMD ["/usr/local/bin/start-desktop"]
 
 COPY xfce4-panel.xml /etc/xdg/xfce4/panel/default.xml
 

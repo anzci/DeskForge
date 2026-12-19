@@ -1,14 +1,18 @@
 {
   "policies": {
     "Proxy": {
-      "Mode": "manual",
-      "HTTPProxy": "127.0.0.1:8118",
-      "UseHTTPProxyForAllProtocols": true,
-      "Passthrough": "localhost, 127.0.0.1, ::1"
+      "Mode": "none",
+      "Locked": true
     },
     "Preferences": {
-      "browser.cache.disk.smart_size.enabled": {"Value": false, "Status": "default"},
-      "browser.cache.disk.capacity": {"Value": 65536, "Status": "default"}
+      "browser.cache.disk.smart_size.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "browser.cache.disk.capacity": {
+        "Value": 65536,
+        "Status": "default"
+      }
     },
     "DisableFirefoxStudies": true,
     "DisableTelemetry": true
