@@ -134,12 +134,11 @@ tail -F instance/auth.log
 
 ```bash
 .venv/bin/python -m pip install -r requirements-dev.txt
-./scripts/db.sh
 .venv/bin/ruff check .
 .venv/bin/python -m unittest discover -s tests -v
 ```
 
-Тесты создают временные схемы PostgreSQL. GitHub Actions запускает Ruff и те же тесты для push и pull request.
+Три теста проверяют страницу входа, перенаправление гостя из кабинета и запрет доступа к списку пользователей. Запускать PostgreSQL и Podman для них не нужно. GitHub Actions запускает Ruff и те же тесты для push и pull request.
 
 ## Кабинет и администратор
 
